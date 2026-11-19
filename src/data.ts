@@ -20,6 +20,7 @@ export interface Product {
   featured: boolean
   sort_order: number | null
   created_at: string | null
+  visible: boolean
 }
 
 export const CATEGORIES = [

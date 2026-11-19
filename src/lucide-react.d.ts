@@ -21,6 +21,13 @@ declare module 'lucide-react' {
   export const ArrowUpRight: React.FC<LucideProps>
   export const ShieldCheck: React.FC<LucideProps>
   export const Headphones: React.FC<LucideProps>
+  export const Star: React.FC<LucideProps>
+  export const Zap: React.FC<LucideProps>
+  export const Award: React.FC<LucideProps>
+  export const PackageCheck: React.FC<LucideProps>
+  export const ArrowRight: React.FC<LucideProps>
+  export const Tag: React.FC<LucideProps>
+  export const Phone: React.FC<LucideProps>
   const _: any
   export default _
 }

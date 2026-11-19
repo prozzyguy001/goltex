@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
-import { Search, ShoppingCart, X, Plus, Minus, Trash2, ArrowLeft, Check, Truck, Store, Loader, UserRound, ChevronRight, ArrowUpRight, ShieldCheck, Headphones } from 'lucide-react'
+import { Search, ShoppingCart, X, Plus, Minus, Trash2, ArrowLeft, Check, Truck, Store, Loader, UserRound, ChevronRight, ArrowUpRight, ShieldCheck, Headphones, Star, Zap, Award, PackageCheck, ArrowRight, Tag, Phone } from 'lucide-react'
 import { supabase } from './supabase'
 import { ProductImage } from './ProductImage'
 import { Product, CATEGORIES, BRANDS, formatNaira } from './data'
@@ -18,6 +18,13 @@ function navigate(page: string, param = '') {
   window.location.hash = `/${page}${param ? '/' + param : ''}`
 }
 
+const catIcons: Record<string, string> = {
+  'Air Conditioners': '❄️', 'Audio': '🔊', 'Accessories': '🔌', 'Cookers': '🍳',
+  'Fans & Cooling': '🌀', 'Freezers': '🧊', 'Generators': '⚡', 'Home & Living': '🏠',
+  'Kitchen Appliances': '🫙', 'Mobile & Accessories': '📱', 'Other Electronics': '📺',
+  'Refrigerators': '🧊', 'Televisions': '📺', 'Washing Machines': '🫧', 'Water & Heating': '💧',
+}
+
 export default function App() {
   const [products, setProducts] = useState<Product[]>([])
   const [loading, setLoading] = useState(true)
@@ -34,7 +41,6 @@ export default function App() {
   const [toast, setToast] = useState('')
   const [orderCode, setOrderCode] = useState('')
 
-  // Checkout form state
   const [coName, setCoName] = useState('')
   const [coPhone, setCoPhone] = useState('')
   const [coEmail, setCoEmail] = useState('')
@@ -47,12 +53,12 @@ export default function App() {
   const [searchFocused, setSearchFocused] = useState(false)
   const [recentlyViewed, setRecentlyViewed] = useState<string[]>([])
 
-  // ── Load products from Supabase ──
   useEffect(() => {
     let mounted = true
     supabase
       .from('products')
       .select('*')
+      .eq('visible', true)
       .order('sort_order', { ascending: true, nullsFirst: false })
       .order('name', { ascending: true })
       .then(({ data, error: err }) => {
@@ -63,23 +69,19 @@ export default function App() {
     return () => { mounted = false }
   }, [])
 
-  // ── Routing ──
   useEffect(() => {
     const onHash = () => { setRoute(parseHash()); setPage(1); window.scrollTo(0, 0) }
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
 
-  // ── Load cart from localStorage ──
   useEffect(() => {
     const saved = localStorage.getItem('goldtex-cart')
     if (saved) { try { setCart(JSON.parse(saved)) } catch {} }
   }, [])
 
-  // ── Save cart ──
   useEffect(() => { localStorage.setItem('goldtex-cart', JSON.stringify(cart)) }, [cart])
 
-  // ── Toast auto-dismiss ──
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(''), 2000); return () => clearTimeout(t) }, [toast])
 
   useEffect(() => {
@@ -163,7 +165,6 @@ export default function App() {
     navigate('confirmation')
   }, [cart, coName, coPhone, coEmail, coMethod, coAddress, coNotes])
 
-  // ── Filtering / Sorting ──
   const filtered = useMemo(() => {
     let r = products
     if (route.page === 'category' && route.param) r = r.filter(p => p.category === decodeURIComponent(route.param))
@@ -188,27 +189,43 @@ export default function App() {
   const pageCount = Math.ceil(filtered.length / PAGE_SIZE)
   const pageItems = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
 
-  const photographedProducts = useMemo(() => products.filter(p => Boolean(p.image && p.image.trim())), [products])
   const allCategories = useMemo(() => {
     const map: Record<string, number> = {}
     products.forEach(p => { map[p.category] = (map[p.category] || 0) + 1 })
     return CATEGORIES.filter(c => map[c]).map(c => ({ name: c, count: map[c] }))
   }, [products])
-  const featured = useMemo(() => photographedProducts.filter(p => p.featured).slice(0, 8), [photographedProducts])
-  const latestArrivals = useMemo(() => [...photographedProducts].sort((a, b) => (b.created_at || '').localeCompare(a.created_at || '')).slice(0, 8), [photographedProducts])
-  const recentlyViewedProducts = useMemo(() => recentlyViewed.map(id => products.find(p => p.id === id)).filter((p): p is Product => Boolean(p && p.image && p.image.trim())).slice(0, 6), [products, recentlyViewed])
-  const heroProduct = featured[0] || photographedProducts[0] || null
+
+  const featured = useMemo(() => products.filter(p => p.featured).slice(0, 8), [products])
+  const latestArrivals = useMemo(() => [...products].sort((a, b) => (b.created_at || '').localeCompare(a.created_at || '')).slice(0, 8), [products])
+  const recentlyViewedProducts = useMemo(() => recentlyViewed.map(id => products.find(p => p.id === id)).filter((p): p is Product => Boolean(p)).slice(0, 6), [products, recentlyViewed])
+  const heroProduct = featured[0] || products[0] || null
+
+  // Products by category for showcase sections
+  const categoryShowcase = useMemo(() => {
+    const sections: { category: string; products: Product[] }[] = []
+    for (const cat of ['Televisions', 'Refrigerators', 'Air Conditioners', 'Audio']) {
+      const catProducts = products.filter(p => p.category === cat).slice(0, 4)
+      if (catProducts.length >= 2) sections.push({ category: cat, products: catProducts })
+    }
+    return sections.slice(0, 2)
+  }, [products])
+
+  // Best deals - products with price, sorted by lowest price for "affordable" angle
+  const bestDeals = useMemo(() => {
+    return products.filter(p => p.price && p.price > 0).sort((a, b) => (a.price || 0) - (b.price || 0)).slice(0, 4)
+  }, [products])
+
   const searchSuggestions = useMemo(() => {
     const query = search.trim().toLowerCase()
     if (!query) return []
     return products.filter(p => [p.name, p.model, p.brand, p.category].some(value => value?.toLowerCase().includes(query))).slice(0, 6)
   }, [products, search])
-  const categoryTiles = useMemo(() => {
-    return allCategories.map(category => ({ ...category, product: photographedProducts.find(p => p.category === category.name) }))
-      .filter(category => category.product)
-  }, [allCategories, photographedProducts])
 
-  // ── Render ──
+  const categoryTiles = useMemo(() => {
+    return allCategories.map(category => ({ ...category, product: products.find(p => p.category === category.name) }))
+      .filter(category => category.product)
+  }, [allCategories, products])
+
   if (loading) return (
     <div className="loading"><div className="spinner" /> Loading products…</div>
   )
@@ -228,7 +245,18 @@ export default function App() {
 
   return (
     <>
-      {/* ── Header ── */}
+      {/* Top announcement bar */}
+      <div className="top-bar">
+        <div className="top-bar-inner">
+          <span><Truck size={14} /> Delivery available across Nigeria</span>
+          <span className="top-bar-sep">|</span>
+          <span><Phone size={14} /> Order by phone — we'll call you back</span>
+          <span className="top-bar-sep">|</span>
+          <span><ShieldCheck size={14} /> Secure ordering · No account needed</span>
+        </div>
+      </div>
+
+      {/* Header */}
       <header className="header">
         <div className="header-inner">
           <a className="logo" href="#/home" onClick={() => { setActiveCategory(''); setActiveBrand(''); setSearch('') }}>
@@ -266,50 +294,150 @@ export default function App() {
         </div>
       </header>
 
-      {/* ── Nav ── */}
+      {/* Nav */}
       <nav className="nav">
         <div className="nav-inner">
           <button className={`nav-btn ${route.page === 'home' ? 'active' : ''}`} onClick={() => navigate('home')}>Home</button>
-          <button className="nav-btn" onClick={() => navigate('products')}>Shop</button>
+          <button className="nav-btn" onClick={() => navigate('products')}>Shop All</button>
           <button className="nav-btn" onClick={() => document.getElementById('categories')?.scrollIntoView({ behavior: 'smooth' })}>Categories</button>
+          <button className="nav-btn" onClick={() => document.getElementById('brands')?.scrollIntoView({ behavior: 'smooth' })}>Brands</button>
           <button className="nav-btn" onClick={handleContactClick}>Contact</button>
           <span className="nav-divider" />
-          {allCategories.slice(0, 5).map(c => (
+          {allCategories.slice(0, 6).map(c => (
             <button key={c.name} className={`nav-btn ${route.page === 'category' && route.param === c.name ? 'active' : ''}`} onClick={() => { navigate('category', c.name); setActiveCategory(''); setActiveBrand('') }}>{c.name}</button>
           ))}
         </div>
       </nav>
 
-      {/* ── Hero ── */}
+      {/* Hero */}
       {showHero && (
         <section className="home-hero">
+          <div className="home-hero-bg-shape shape-1" />
+          <div className="home-hero-bg-shape shape-2" />
           <div className="home-hero-copy">
-            <div className="hero-eyebrow">Goldtex Electronics · Nigeria</div>
+            <div className="hero-badge"><Star size={13} /> Trusted electronics retailer in Nigeria</div>
             <h1>Better technology for <span>everyday living.</span></h1>
-            <p>Explore carefully selected electronics, home appliances, and sound systems from trusted brands, with clear prices and friendly support.</p>
-            <div className="hero-actions"><button className="btn btn-primary" onClick={() => navigate('products')}>Shop now <ArrowUpRight size={16} /></button><button className="btn btn-outline" onClick={() => document.getElementById('collections')?.scrollIntoView({ behavior: 'smooth' })}>Explore collections</button></div>
-            <div className="hero-proof"><span><ShieldCheck size={17} /> Secure order handling</span><span><Truck size={17} /> Delivery or pickup</span></div>
+            <p>Explore carefully selected electronics, home appliances, and sound systems from the world's leading brands — with clear prices and friendly, personal support.</p>
+            <div className="hero-actions">
+              <button className="btn btn-primary" onClick={() => navigate('products')}>Shop now <ArrowRight size={16} /></button>
+              <button className="btn btn-outline" onClick={() => document.getElementById('collections')?.scrollIntoView({ behavior: 'smooth' })}>Explore collections</button>
+            </div>
+            <div className="hero-proof">
+              <span><ShieldCheck size={17} /> Secure order handling</span>
+              <span><Truck size={17} /> Delivery or pickup</span>
+              <span><PackageCheck size={17} /> Genuine products only</span>
+            </div>
           </div>
           <div className="home-hero-visual">
-            {heroProduct ? <><ProductImage product={heroProduct} /><div className="hero-product-label"><span>Featured from {heroProduct.brand}</span><strong>{heroProduct.name}</strong></div></> : <div className="hero-visual-empty">Goldtex Electronics</div>}
+            {heroProduct ? <>
+              <ProductImage product={heroProduct} />
+              <div className="hero-product-label">
+                <span>Featured from {heroProduct.brand}</span>
+                <strong>{heroProduct.name}</strong>
+                {heroProduct.price && <em>{formatNaira(heroProduct.price)}</em>}
+              </div>
+            </> : <div className="hero-visual-empty">Goldtex Electronics</div>}
           </div>
         </section>
       )}
 
-      {/* ── Main Content ── */}
+      {/* Main Content */}
       <main className="container" style={{ padding: showHero ? '0 16px' : '24px 16px' }}>
 
         {route.page === 'home' && (
           <>
-            <section className="home-intro" id="collections"><div><span className="eyebrow">Curated for your home</span><h2>Shop the collection</h2></div><button className="section-link" onClick={() => navigate('products')}>View all products <ArrowUpRight size={15} /></button></section>
-            <section className="category-feature-grid" id="categories">
-              {categoryTiles.map(({ name, count, product }) => product && <button key={name} className="category-feature-card" onClick={() => navigate('category', name)}><ProductImage product={product} /><span className="category-feature-overlay"><strong>{name}</strong><small>{count} products <ChevronRight size={14} /></small></span></button>)}
+            {/* Trust strip */}
+            <section className="trust-strip">
+              <div className="trust-item"><ShieldCheck size={22} /><span><strong>Secure Ordering</strong><small>Place orders with confidence</small></span></div>
+              <div className="trust-item"><Truck size={22} /><span><strong>Nationwide Delivery</strong><small>Or collect from our store</small></span></div>
+              <div className="trust-item"><Award size={22} /><span><strong>Genuine Products</strong><small>From authorised brands only</small></span></div>
+              <div className="trust-item"><Headphones size={22} /><span><strong>Personal Support</strong><small>We contact you after ordering</small></span></div>
             </section>
-            {featured.length > 0 && <HomeProductSection title="Featured products" eyebrow="Selected by Goldtex" products={featured} onOpen={openProduct} onAdd={addToCart} onViewAll={() => navigate('products')} />}
-            <section className="brand-strip"><div><span className="eyebrow">Trusted names</span><h2>Brands you know</h2></div><div className="brand-list">{BRANDS.slice(0, 9).map(brand => <button key={brand} onClick={() => navigate('brand', brand)}>{brand}</button>)}</div></section>
-            {latestArrivals.length > 0 && <HomeProductSection title="Latest arrivals" eyebrow="Fresh catalogue additions" products={latestArrivals} onOpen={openProduct} onAdd={addToCart} onViewAll={() => navigate('products')} />}
-            <section className="service-band"><div><ShieldCheck size={22} /><span><strong>Clear, secure ordering</strong><small>Place your order with confidence.</small></span></div><div><Truck size={22} /><span><strong>Delivery or pickup</strong><small>Choose what works for you.</small></span></div><div id="contact"><Headphones size={22} /><span><strong>Personal support</strong><small>We will contact you after your order.</small></span></div></section>
-            {recentlyViewedProducts.length > 0 && <HomeProductSection title="Recently viewed" eyebrow="Pick up where you left off" products={recentlyViewedProducts} onOpen={openProduct} onAdd={addToCart} />}
+
+            {/* Categories with images */}
+            <section className="home-section" id="categories">
+              <div className="home-section-heading">
+                <div><span className="eyebrow">Browse the store</span><h2>Shop by category</h2></div>
+                <button className="section-link" onClick={() => navigate('products')}>View all products <ArrowUpRight size={15} /></button>
+              </div>
+              <div className="category-feature-grid">
+                {categoryTiles.map(({ name, count, product }) => product && (
+                  <button key={name} className="category-feature-card" onClick={() => navigate('category', name)}>
+                    <ProductImage product={product} />
+                    <span className="category-feature-overlay">
+                      <strong>{name}</strong>
+                      <small>{count} products <ChevronRight size={14} /></small>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            {/* Featured products */}
+            {featured.length > 0 && (
+              <HomeProductSection title="Featured products" eyebrow="Selected by Goldtex" products={featured} onOpen={openProduct} onAdd={addToCart} onViewAll={() => navigate('products')} sectionId="collections" />
+            )}
+
+            {/* Promotional banner */}
+            <section className="promo-banner">
+              <div className="promo-banner-content">
+                <div className="promo-badge"><Zap size={14} /> Best Value</div>
+                <h3>Affordable electronics, genuine quality</h3>
+                <p>Browse our most affordable picks — real products from real brands, with our transparent 10% markup. No hidden fees, no inflated prices.</p>
+                <button className="btn btn-light" onClick={() => navigate('products')}>Shop affordable picks <ArrowRight size={15} /></button>
+              </div>
+              <div className="promo-banner-decor" />
+            </section>
+
+            {/* Best deals row */}
+            {bestDeals.length >= 2 && (
+              <HomeProductSection title="Best value picks" eyebrow="Most affordable options" products={bestDeals} onOpen={openProduct} onAdd={addToCart} onViewAll={() => navigate('products')} />
+            )}
+
+            {/* Category showcase sections */}
+            {categoryShowcase.map(section => (
+              <HomeProductSection key={section.category} title={section.category} eyebrow={`Explore ${section.category.toLowerCase()}`} products={section.products} onOpen={openProduct} onAdd={addToCart} onViewAll={() => navigate('category', section.category)} />
+            ))}
+
+            {/* Brand strip */}
+            <section className="brand-strip-section" id="brands">
+              <div className="brand-strip">
+                <div className="brand-strip-heading"><span className="eyebrow">Trusted names</span><h2>Brands you know</h2></div>
+                <div className="brand-list">
+                  {BRANDS.slice(0, 12).map(brand => {
+                    const brandCount = products.filter(p => p.brand === brand).length
+                    if (brandCount === 0) return null
+                    return <button key={brand} onClick={() => navigate('brand', brand)}>{brand} <small>{brandCount}</small></button>
+                  })}
+                </div>
+              </div>
+            </section>
+
+            {/* Latest arrivals */}
+            {latestArrivals.length > 0 && (
+              <HomeProductSection title="Latest arrivals" eyebrow="Fresh catalogue additions" products={latestArrivals} onOpen={openProduct} onAdd={addToCart} onViewAll={() => navigate('products')} />
+            )}
+
+            {/* Service band */}
+            <section className="service-band" id="contact">
+              <div className="service-card service-card-dark">
+                <Headphones size={28} />
+                <span><strong>Need help choosing?</strong><small>Call us and we'll guide you to the right product for your needs and budget.</small></span>
+              </div>
+              <div className="service-card">
+                <Truck size={28} />
+                <span><strong>Delivery or pickup</strong><small>Choose home delivery or collect from our store — whichever works for you.</small></span>
+              </div>
+              <div className="service-card">
+                <ShieldCheck size={28} />
+                <span><strong>Order with confidence</strong><small>Place your order and we'll contact you to arrange payment and delivery.</small></span>
+              </div>
+            </section>
+
+            {/* Recently viewed */}
+            {recentlyViewedProducts.length > 0 && (
+              <HomeProductSection title="Recently viewed" eyebrow="Pick up where you left off" products={recentlyViewedProducts} onOpen={openProduct} onAdd={addToCart} />
+            )}
           </>
         )}
 
@@ -390,7 +518,7 @@ export default function App() {
                       .filter(p => p === 1 || p === pageCount || Math.abs(p - page) <= 2)
                       .map((p, idx, arr) => (
                         <span key={p}>
-                          {idx > 0 && arr[idx - 1] !== p - 1 && <span style={{ color: 'var(--text-3)', padding: '0 4px' }}>…</span>}
+                          {idx > 0 && arr[idx - 1] !== p - 1 && <span style={{ color: 'var(--muted)', padding: '0 4px' }}>…</span>}
                           <button className={`page-btn ${page === p ? 'active' : ''}`} onClick={() => setPage(p)}>{p}</button>
                         </span>
                       ))}
@@ -403,7 +531,7 @@ export default function App() {
         )}
       </main>
 
-      {/* ── Product Detail Modal ── */}
+      {/* Product Detail Modal */}
       {selectedProduct && (
         <div className="modal-overlay" onClick={() => setSelectedProduct(null)}>
           <div className="modal" onClick={e => e.stopPropagation()}>
@@ -432,7 +560,7 @@ export default function App() {
         </div>
       )}
 
-      {/* ── Cart Panel ── */}
+      {/* Cart Panel */}
       {cartOpen && <div className="modal-overlay" onClick={() => setCartOpen(false)} />}
       <div className={`cart-panel ${cartOpen ? 'open' : ''}`}>
         <div className="cart-header">
@@ -459,7 +587,7 @@ export default function App() {
                     {item.product.price ? (
                       <div className="cart-item-price">{formatNaira(item.product.price)}</div>
                     ) : (
-                      <div className="cart-item-price" style={{ color: 'var(--text-3)', fontSize: 12, fontStyle: 'italic' }}>Price on request</div>
+                      <div className="cart-item-price" style={{ color: 'var(--muted)', fontSize: 12, fontStyle: 'italic' }}>Price on request</div>
                     )}
                     <div className="cart-qty">
                       <button className="qty-btn" onClick={() => updateQty(item.product.id, -1)}><Minus size={12} /></button>
@@ -484,24 +612,30 @@ export default function App() {
         )}
       </div>
 
-      {/* ── Toast ── */}
+      {/* Toast */}
       {toast && <div className="toast">{toast}</div>}
 
-      {/* ── Footer ── */}
+      {/* Footer */}
       <footer className="footer">
         <div className="footer-inner">
-          <div className="footer-brand"><div className="logo"><img className="brand-logo footer-logo" src="/goldtex-logo.jpg" alt="Goldtex Electronics" /><span className="logo-name">Gold<span>tex</span><small>Electronics</small></span></div><p className="footer-tagline">Premium electronics, appliances, and sound systems for the way you live.</p></div>
-          <div className="footer-column"><strong>Shop</strong><button onClick={() => navigate('products')}>All products</button><button onClick={() => document.getElementById('categories')?.scrollIntoView({ behavior: 'smooth' })}>Categories</button><button onClick={() => navigate('checkout')}>Checkout</button></div>
-          <div className="footer-column"><strong>Support</strong><button onClick={handleContactClick}>Contact support</button><span>Order code support</span><span>Delivery or store pickup</span></div>
-          <div className="footer-column"><strong>Popular categories</strong>{allCategories.slice(0, 4).map(category => <button key={category.name} onClick={() => navigate('category', category.name)}>{category.name}</button>)}</div>
+          <div className="footer-brand">
+            <div className="logo">
+              <img className="brand-logo footer-logo" src="/goldtex-logo.jpg" alt="Goldtex Electronics" />
+              <span className="logo-name">Gold<span>tex</span><small>Electronics</small></span>
+            </div>
+            <p className="footer-tagline">Premium electronics, appliances, and sound systems for the way you live.</p>
+            <p className="footer-company">GOLDTEX INTERNATIONAL COMPANY LTD</p>
+          </div>
+          <div className="footer-column"><strong>Shop</strong><button onClick={() => navigate('products')}>All products</button><button onClick={() => document.getElementById('categories')?.scrollIntoView({ behavior: 'smooth' })}>Categories</button><button onClick={() => document.getElementById('brands')?.scrollIntoView({ behavior: 'smooth' })}>Brands</button><button onClick={() => navigate('checkout')}>Checkout</button></div>
+          <div className="footer-column"><strong>Support</strong><button onClick={handleContactClick}>Contact support</button><span>Order code support</span><span>Delivery or store pickup</span><span>Payment on confirmation</span></div>
+          <div className="footer-column"><strong>Popular categories</strong>{allCategories.slice(0, 5).map(category => <button key={category.name} onClick={() => navigate('category', category.name)}>{category.name}</button>)}</div>
         </div>
-        <div className="footer-copy">© {new Date().getFullYear()} Goldtex Electronics. All rights reserved.</div>
+        <div className="footer-copy">© {new Date().getFullYear()} Goldtex International Company Ltd. All rights reserved.</div>
       </footer>
     </>
   )
 }
 
-// ── Product Card component ──
 function ProductCard({ product, onClick, onAdd }: { product: Product; onClick: () => void; onAdd: () => void }) {
   return (
     <div className="product-card" onClick={onClick}>
@@ -517,16 +651,18 @@ function ProductCard({ product, onClick, onAdd }: { product: Product; onClick: (
   )
 }
 
-function HomeProductSection({ title, eyebrow, products, onOpen, onAdd, onViewAll }: { title: string; eyebrow: string; products: Product[]; onOpen: (product: Product) => void; onAdd: (product: Product) => void; onViewAll?: () => void }) {
+function HomeProductSection({ title, eyebrow, products, onOpen, onAdd, onViewAll, sectionId }: { title: string; eyebrow: string; products: Product[]; onOpen: (product: Product) => void; onAdd: (product: Product) => void; onViewAll?: () => void; sectionId?: string }) {
   return (
-    <section className="home-product-section">
-      <div className="home-section-heading"><div><span className="eyebrow">{eyebrow}</span><h2>{title}</h2></div>{onViewAll && <button className="section-link" onClick={onViewAll}>View all <ArrowUpRight size={15} /></button>}</div>
+    <section className="home-section" id={sectionId}>
+      <div className="home-section-heading">
+        <div><span className="eyebrow">{eyebrow}</span><h2>{title}</h2></div>
+        {onViewAll && <button className="section-link" onClick={onViewAll}>View all <ArrowUpRight size={15} /></button>}
+      </div>
       <div className="product-grid">{products.map(product => <ProductCard key={product.id} product={product} onClick={() => onOpen(product)} onAdd={() => onAdd(product)} />)}</div>
     </section>
   )
 }
 
-// ── Checkout Page ──
 interface CheckoutPageProps {
   cart: CartItem[]
   cartTotal: number
@@ -582,66 +718,35 @@ function CheckoutPage(props: CheckoutPageProps) {
       )}
 
       <div className="checkout-layout">
-        {/* Form */}
         <div className="checkout-form-section">
           <h3 className="checkout-section-title">Contact & Delivery Details</h3>
 
           <div className="form-group">
             <label className="form-label">Full Name *</label>
-            <input
-              className={`form-input ${coErrors.name ? 'has-error' : ''}`}
-              type="text"
-              value={coName}
-              onChange={e => setCoName(e.target.value)}
-              placeholder="John Doe"
-            />
+            <input className={`form-input ${coErrors.name ? 'has-error' : ''}`} type="text" value={coName} onChange={e => setCoName(e.target.value)} placeholder="John Doe" />
             {coErrors.name && <span className="form-error">{coErrors.name}</span>}
           </div>
 
           <div className="form-row">
             <div className="form-group">
               <label className="form-label">Phone Number *</label>
-              <input
-                className={`form-input ${coErrors.phone ? 'has-error' : ''}`}
-                type="tel"
-                value={coPhone}
-                onChange={e => setCoPhone(e.target.value)}
-                placeholder="0801 234 5678"
-              />
+              <input className={`form-input ${coErrors.phone ? 'has-error' : ''}`} type="tel" value={coPhone} onChange={e => setCoPhone(e.target.value)} placeholder="0801 234 5678" />
               {coErrors.phone && <span className="form-error">{coErrors.phone}</span>}
             </div>
             <div className="form-group">
               <label className="form-label">Email (optional)</label>
-              <input
-                className="form-input"
-                type="email"
-                value={coEmail}
-                onChange={e => setCoEmail(e.target.value)}
-                placeholder="you@example.com"
-              />
+              <input className="form-input" type="email" value={coEmail} onChange={e => setCoEmail(e.target.value)} placeholder="you@example.com" />
             </div>
           </div>
 
           <div className="form-group">
             <label className="form-label">Delivery Method *</label>
             <div className="delivery-options">
-              <button
-                type="button"
-                className={`delivery-card ${coMethod === 'delivery' ? 'selected' : ''}`}
-                onClick={() => setCoMethod('delivery')}
-              >
-                <Truck size={20} />
-                <span className="delivery-card-title">Delivery</span>
-                <span className="delivery-card-desc">We deliver to your address</span>
+              <button type="button" className={`delivery-card ${coMethod === 'delivery' ? 'selected' : ''}`} onClick={() => setCoMethod('delivery')}>
+                <Truck size={20} /><span className="delivery-card-title">Delivery</span><span className="delivery-card-desc">We deliver to your address</span>
               </button>
-              <button
-                type="button"
-                className={`delivery-card ${coMethod === 'pickup' ? 'selected' : ''}`}
-                onClick={() => setCoMethod('pickup')}
-              >
-                <Store size={20} />
-                <span className="delivery-card-title">Pickup</span>
-                <span className="delivery-card-desc">Collect from our store</span>
+              <button type="button" className={`delivery-card ${coMethod === 'pickup' ? 'selected' : ''}`} onClick={() => setCoMethod('pickup')}>
+                <Store size={20} /><span className="delivery-card-title">Pickup</span><span className="delivery-card-desc">Collect from our store</span>
               </button>
             </div>
           </div>
@@ -649,38 +754,23 @@ function CheckoutPage(props: CheckoutPageProps) {
           {coMethod === 'delivery' && (
             <div className="form-group">
               <label className="form-label">Delivery Address *</label>
-              <textarea
-                className={`form-input form-textarea ${coErrors.address ? 'has-error' : ''}`}
-                value={coAddress}
-                onChange={e => setCoAddress(e.target.value)}
-                placeholder="House number, street, area, city, state"
-                rows={3}
-              />
+              <textarea className={`form-input form-textarea ${coErrors.address ? 'has-error' : ''}`} value={coAddress} onChange={e => setCoAddress(e.target.value)} placeholder="House number, street, area, city, state" rows={3} />
               {coErrors.address && <span className="form-error">{coErrors.address}</span>}
             </div>
           )}
 
           <div className="form-group">
             <label className="form-label">Order Notes (optional)</label>
-            <textarea
-              className="form-input form-textarea"
-              value={coNotes}
-              onChange={e => setCoNotes(e.target.value)}
-              placeholder="Any special instructions for your order..."
-              rows={2}
-            />
+            <textarea className="form-input form-textarea" value={coNotes} onChange={e => setCoNotes(e.target.value)} placeholder="Any special instructions for your order..." rows={2} />
           </div>
         </div>
 
-        {/* Order Summary */}
         <div className="checkout-summary">
           <h3 className="checkout-section-title">Order Summary</h3>
           <div className="summary-items">
             {pricedItems.map(item => (
               <div key={item.product.id} className="summary-item">
-                <div className="summary-item-img">
-                  <ProductImage product={item.product} />
-                </div>
+                <div className="summary-item-img"><ProductImage product={item.product} /></div>
                 <div className="summary-item-info">
                   <div className="summary-item-name">{item.product.name}</div>
                   <div className="summary-item-brand">{item.product.brand}</div>
@@ -697,39 +787,23 @@ function CheckoutPage(props: CheckoutPageProps) {
             ))}
           </div>
           <div className="summary-totals">
-            <div className="summary-row">
-              <span>Subtotal</span>
-              <span>{formatNaira(cartTotal)}</span>
-            </div>
-            <div className="summary-row">
-              <span>Delivery Fee</span>
-              <span style={{ color: 'var(--text-3)' }}>To be confirmed</span>
-            </div>
-            <div className="summary-row summary-grand">
-              <span>Total</span>
-              <span>{formatNaira(cartTotal)}</span>
-            </div>
+            <div className="summary-row"><span>Subtotal</span><span>{formatNaira(cartTotal)}</span></div>
+            <div className="summary-row"><span>Delivery Fee</span><span style={{ color: 'var(--muted)' }}>To be confirmed</span></div>
+            <div className="summary-row summary-grand"><span>Total</span><span>{formatNaira(cartTotal)}</span></div>
           </div>
 
           {coError && <div className="checkout-error-box">{coError}</div>}
 
-          <button
-            className="btn btn-primary checkout-submit-btn"
-            disabled={coSubmitting || pricedItems.length === 0}
-            onClick={onSubmit}
-          >
+          <button className="btn btn-primary checkout-submit-btn" disabled={coSubmitting || pricedItems.length === 0} onClick={onSubmit}>
             {coSubmitting ? <><Loader size={16} className="spin" /> Placing Order…</> : 'Place Order'}
           </button>
-          <p className="checkout-note">
-            Payment is confirmed after order placement. We'll contact you to arrange payment and delivery.
-          </p>
+          <p className="checkout-note">Payment is confirmed after order placement. We'll contact you to arrange payment and delivery.</p>
         </div>
       </div>
     </section>
   )
 }
 
-// ── Confirmation Page ──
 function ConfirmationPage({ orderCode, coMethod, coName, coPhone, onContinue }: {
   orderCode: string
   coMethod: 'delivery' | 'pickup'
@@ -740,13 +814,9 @@ function ConfirmationPage({ orderCode, coMethod, coName, coPhone, onContinue }: 
   return (
     <section className="section" style={{ paddingTop: 0 }}>
       <div className="confirmation">
-        <div className="confirmation-icon">
-          <Check size={48} />
-        </div>
+        <div className="confirmation-icon"><Check size={48} /></div>
         <h2 className="confirmation-title">Order Placed Successfully!</h2>
-        <p className="confirmation-subtitle">
-          Thank you{coName ? `, ${coName}` : ''}. Your order has been received.
-        </p>
+        <p className="confirmation-subtitle">Thank you{coName ? `, ${coName}` : ''}. Your order has been received.</p>
 
         <div className="confirmation-card">
           <div className="confirmation-label">Your Order Code</div>
@@ -756,24 +826,13 @@ function ConfirmationPage({ orderCode, coMethod, coName, coPhone, onContinue }: 
             {coMethod === 'delivery' ? 'delivery' : 'pickup'}.
           </p>
           <div className="confirmation-details">
-            <div className="confirmation-detail-row">
-              <span>Contact</span>
-              <span>{coPhone}</span>
-            </div>
-            <div className="confirmation-detail-row">
-              <span>Delivery</span>
-              <span>{coMethod === 'delivery' ? 'Home Delivery' : 'Store Pickup'}</span>
-            </div>
-            <div className="confirmation-detail-row">
-              <span>Payment</span>
-              <span>Pending — we'll reach out to confirm</span>
-            </div>
+            <div className="confirmation-detail-row"><span>Contact</span><span>{coPhone}</span></div>
+            <div className="confirmation-detail-row"><span>Delivery</span><span>{coMethod === 'delivery' ? 'Home Delivery' : 'Store Pickup'}</span></div>
+            <div className="confirmation-detail-row"><span>Payment</span><span>Pending — we'll reach out to confirm</span></div>
           </div>
         </div>
 
-        <button className="btn btn-primary confirmation-continue" onClick={onContinue}>
-          Continue Shopping
-        </button>
+        <button className="btn btn-primary confirmation-continue" onClick={onContinue}>Continue Shopping</button>
       </div>
     </section>
   )
