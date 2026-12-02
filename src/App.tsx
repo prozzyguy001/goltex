@@ -198,16 +198,41 @@ export default function App() {
   const featured = useMemo(() => products.filter(p => p.featured).slice(0, 8), [products])
   const latestArrivals = useMemo(() => [...products].sort((a, b) => (b.created_at || '').localeCompare(a.created_at || '')).slice(0, 8), [products])
   const recentlyViewedProducts = useMemo(() => recentlyViewed.map(id => products.find(p => p.id === id)).filter((p): p is Product => Boolean(p)).slice(0, 6), [products, recentlyViewed])
-  const heroProduct = featured[0] || products[0] || null
-
-  // Products by category for showcase sections
-  const categoryShowcase = useMemo(() => {
-    const sections: { category: string; products: Product[] }[] = []
-    for (const cat of ['Televisions', 'Refrigerators', 'Air Conditioners', 'Audio']) {
-      const catProducts = products.filter(p => p.category === cat).slice(0, 4)
-      if (catProducts.length >= 2) sections.push({ category: cat, products: catProducts })
+  // Hero collage: one genuine product from each major category
+  const heroCollage = useMemo(() => {
+    const picks: Product[] = []
+    const seen = new Set<string>()
+    for (const cat of ['Televisions', 'Refrigerators', 'Air Conditioners', 'Cookers', 'Washing Machines', 'Audio']) {
+      const p = products.find(p => p.category === cat && !seen.has(p.id))
+      if (p) { picks.push(p); seen.add(p.id) }
     }
-    return sections.slice(0, 2)
+    return picks.slice(0, 5)
+  }, [products])
+
+  // Homepage showcase sections built from the real catalogue
+  const homeSections = useMemo((): { title: string; eyebrow: string; products: Product[]; linkCategory?: string; tint?: 'blue' | 'cream' | 'grey' }[] => {
+    const byCat = (cat: string) => products.filter(p => p.category === cat)
+    const mix = (cats: string[], n = 8): Product[] => {
+      const pools = cats.map(byCat).filter(pool => pool.length > 0)
+      const out: Product[] = []
+      for (let i = 0; out.length < n && pools.some(pool => pool.length > i); i++)
+        for (const pool of pools) { if (pool[i] && out.length < n) out.push(pool[i]) }
+      return out
+    }
+    const sections: { title: string; eyebrow: string; products: Product[]; linkCategory?: string; tint?: 'blue' | 'cream' | 'grey' }[] = []
+    const popular = products.slice(0, 8)
+    if (popular.length >= 4) sections.push({ title: 'Popular products', eyebrow: 'What shoppers are choosing', products: popular, tint: 'blue' })
+    const appliances = mix(['Refrigerators', 'Washing Machines', 'Freezers', 'Kitchen Appliances'])
+    if (appliances.length >= 4) sections.push({ title: 'Home appliances', eyebrow: 'For every room in the house', products: appliances, tint: 'grey' })
+    const audio = byCat('Audio').slice(0, 8)
+    if (audio.length >= 4) sections.push({ title: 'Audio & sound systems', eyebrow: 'Feel every beat', products: audio, linkCategory: 'Audio', tint: 'cream' })
+    const acs = byCat('Air Conditioners').slice(0, 8)
+    if (acs.length >= 4) sections.push({ title: 'Air conditioners', eyebrow: 'Stay cool all year', products: acs, linkCategory: 'Air Conditioners', tint: 'blue' })
+    const cooling = mix(['Refrigerators', 'Freezers'])
+    if (cooling.length >= 4) sections.push({ title: 'Refrigerators & freezers', eyebrow: 'Keep it fresh', products: cooling, tint: 'grey' })
+    const kitchen = mix(['Cookers', 'Kitchen Appliances'])
+    if (kitchen.length >= 4) sections.push({ title: 'Cookers & kitchen appliances', eyebrow: 'Cook like a pro', products: kitchen, tint: 'cream' })
+    return sections
   }, [products])
 
   // Best deals - products with price, sorted by lowest price for "affordable" angle
@@ -329,14 +354,15 @@ export default function App() {
             </div>
           </div>
           <div className="home-hero-visual">
-            {heroProduct ? <>
-              <ProductImage product={heroProduct} />
-              <div className="hero-product-label">
-                <span>Featured from {heroProduct.brand}</span>
-                <strong>{heroProduct.name}</strong>
-                {heroProduct.price && <em>{formatNaira(heroProduct.price)}</em>}
+            {heroCollage.length >= 3 ? (
+              <div className="hero-collage">
+                {heroCollage.map((p, i) => (
+                  <button key={p.id} className={`hero-tile hero-tile-${i + 1}`} onClick={() => openProduct(p)} aria-label={p.name}>
+                    <ProductImage product={p} />
+                  </button>
+                ))}
               </div>
-            </> : <div className="hero-visual-empty">Goldtex Electronics</div>}
+            ) : <div className="hero-visual-empty">Goldtex Electronics</div>}
           </div>
         </section>
       )}
