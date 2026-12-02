@@ -343,7 +343,8 @@ input, select, textarea { font: inherit; }
 @media (max-width: 720px) {
   .top-bar { display: none; }
   .header-inner { gap: 12px; padding: 10px 16px; flex-wrap: wrap; }
-  .logo-name { display: none; }
+  .logo-name { font-size: 15px; }
+  .logo-name small { font-size: 7px; }
   .brand-logo { height: 42px; width: 42px; }
   .search-bar { order: 3; width: 100%; max-width: none; }
   .account-btn { display: none; }

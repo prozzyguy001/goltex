@@ -260,8 +260,8 @@ export default function App() {
       <header className="header">
         <div className="header-inner">
           <a className="logo" href="#/home" onClick={() => { setActiveCategory(''); setActiveBrand(''); setSearch('') }}>
-            <img className="brand-logo" src="/goldtex-logo.jpg" alt="Goldtex Electronics" />
-            <span className="logo-name">Gold<span>tex</span><small>Electronics</small></span>
+            <img className="brand-logo" src="/goldtex-logo.jpg" alt="Goldtex International Company Ltd." />
+            <span className="logo-name">Gold<span>tex</span><small>International Company Ltd.</small></span>
           </a>
           <div className="search-bar">
             <input
@@ -620,8 +620,8 @@ export default function App() {
         <div className="footer-inner">
           <div className="footer-brand">
             <div className="logo">
-              <img className="brand-logo footer-logo" src="/goldtex-logo.jpg" alt="Goldtex Electronics" />
-              <span className="logo-name">Gold<span>tex</span><small>Electronics</small></span>
+              <img className="brand-logo footer-logo" src="/goldtex-logo.jpg" alt="Goldtex International Company Ltd." />
+              <span className="logo-name">Gold<span>tex</span><small>International Company Ltd.</small></span>
             </div>
             <p className="footer-tagline">Premium electronics, appliances, and sound systems for the way you live.</p>
             <p className="footer-company">GOLDTEX INTERNATIONAL COMPANY LTD</p>
