@@ -372,6 +372,15 @@ export default function App() {
 
         {route.page === 'home' && (
           <>
+            {/* Mobile welcome intro */}
+            <section className="mobile-intro">
+              <span className="mobile-intro-eyebrow">Goldtex International Company Ltd.</span>
+              <h2>Upgrade Your Lifestyle with Quality Electronics!</h2>
+              <p>Discover quality electronics and home appliances from trusted brands, all in one place. Great products, honest prices, and reliable customer service.</p>
+              <em>Quality You Can Trust. Value You Deserve.</em>
+              <button className="btn btn-primary" onClick={() => navigate('products')}>Explore Products <ArrowRight size={15} /></button>
+            </section>
+
             {/* Trust strip */}
             <section className="trust-strip">
               <div className="trust-item"><ShieldCheck size={22} /><span><strong>Secure Ordering</strong><small>Place orders with confidence</small></span></div>
