@@ -420,9 +420,18 @@ export default function App() {
               <HomeProductSection title="Best value picks" eyebrow="Most affordable options" products={bestDeals} onOpen={openProduct} onAdd={addToCart} onViewAll={() => navigate('products')} />
             )}
 
-            {/* Category showcase sections */}
-            {categoryShowcase.map(section => (
-              <HomeProductSection key={section.category} title={section.category} eyebrow={`Explore ${section.category.toLowerCase()}`} products={section.products} onOpen={openProduct} onAdd={addToCart} onViewAll={() => navigate('category', section.category)} />
+            {/* Home showcase sections */}
+            {homeSections.map(section => (
+              <HomeProductSection
+                key={section.title}
+                title={section.title}
+                eyebrow={section.eyebrow}
+                products={section.products}
+                tint={section.tint}
+                onOpen={openProduct}
+                onAdd={addToCart}
+                onViewAll={section.linkCategory ? () => navigate('category', section.linkCategory!) : () => navigate('products')}
+              />
             ))}
 
             {/* Brand strip */}
@@ -677,9 +686,9 @@ function ProductCard({ product, onClick, onAdd }: { product: Product; onClick: (
   )
 }
 
-function HomeProductSection({ title, eyebrow, products, onOpen, onAdd, onViewAll, sectionId }: { title: string; eyebrow: string; products: Product[]; onOpen: (product: Product) => void; onAdd: (product: Product) => void; onViewAll?: () => void; sectionId?: string }) {
+function HomeProductSection({ title, eyebrow, products, onOpen, onAdd, onViewAll, sectionId, tint }: { title: string; eyebrow: string; products: Product[]; onOpen: (product: Product) => void; onAdd: (product: Product) => void; onViewAll?: () => void; sectionId?: string; tint?: 'blue' | 'cream' | 'grey' }) {
   return (
-    <section className="home-section" id={sectionId}>
+    <section className={`home-section${tint ? ` home-section-tint tint-${tint}` : ''}`} id={sectionId}>
       <div className="home-section-heading">
         <div><span className="eyebrow">{eyebrow}</span><h2>{title}</h2></div>
         {onViewAll && <button className="section-link" onClick={onViewAll}>View all <ArrowUpRight size={15} /></button>}
