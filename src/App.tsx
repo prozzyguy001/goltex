@@ -220,8 +220,11 @@ export default function App() {
       return out
     }
     const sections: { title: string; eyebrow: string; products: Product[]; linkCategory?: string; tint?: 'blue' | 'cream' | 'grey' }[] = []
-    const popular = products.slice(0, 8)
-    if (popular.length >= 4) sections.push({ title: 'Popular products', eyebrow: 'What shoppers are choosing', products: popular, tint: 'blue' })
+    // Round-robin across major categories so popular picks include TVs, fridges, ACs… not one brand's block
+    const popularMix = mix(['Televisions', 'Refrigerators', 'Air Conditioners', 'Cookers', 'Audio', 'Washing Machines', 'Freezers', 'Kitchen Appliances'], 8)
+    if (popularMix.length >= 4) sections.push({ title: 'Popular products', eyebrow: 'What shoppers are choosing', products: popularMix, tint: 'blue' })
+    const tvs = byCat('Televisions').slice(0, 8)
+    if (tvs.length >= 4) sections.push({ title: 'Televisions', eyebrow: 'Big screens, sharp picture', products: tvs, linkCategory: 'Televisions', tint: 'grey' })
     const appliances = mix(['Refrigerators', 'Washing Machines', 'Freezers', 'Kitchen Appliances'])
     if (appliances.length >= 4) sections.push({ title: 'Home appliances', eyebrow: 'For every room in the house', products: appliances, tint: 'grey' })
     const audio = byCat('Audio').slice(0, 8)
