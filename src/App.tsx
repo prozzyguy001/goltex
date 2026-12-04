@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
-import { Search, ShoppingCart, X, Plus, Minus, Trash2, ArrowLeft, Check, Truck, Store, Loader, UserRound, ChevronRight, ArrowUpRight, ShieldCheck, Headphones, Star, Zap, Award, PackageCheck, ArrowRight, Tag, Phone } from 'lucide-react'
+import { Search, ShoppingCart, X, Plus, Minus, Trash2, ArrowLeft, Check, Truck, Store, Loader, UserRound, ChevronRight, ShieldCheck, Headphones, Star, Award, PackageCheck, ArrowRight, Tag, Phone } from 'lucide-react'
 import { supabase } from './supabase'
 import { ProductImage } from './ProductImage'
 import { Product, CATEGORIES, BRANDS, formatNaira } from './data'
@@ -83,13 +83,6 @@ export default function App() {
 
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(''), 2000); return () => clearTimeout(t) }, [toast])
 
-  useEffect(() => {
-    const saved = localStorage.getItem('goldtex-recently-viewed')
-    if (saved) { try { setRecentlyViewed(JSON.parse(saved)) } catch {} }
-  }, [])
-
-  useEffect(() => { localStorage.setItem('goldtex-recently-viewed', JSON.stringify(recentlyViewed)) }, [recentlyViewed])
-
   const addToCart = useCallback((product: Product) => {
     setCart(prev => {
       const ex = prev.find(i => i.product.id === product.id)
@@ -101,7 +94,6 @@ export default function App() {
 
   const openProduct = useCallback((product: Product) => {
     setSelectedProduct(product)
-    setRecentlyViewed(prev => [product.id, ...prev.filter(id => id !== product.id)].slice(0, 6))
   }, [])
 
   const removeFromCart = useCallback((id: string) => {
@@ -195,7 +187,6 @@ export default function App() {
   }, [products])
 
   const featured = useMemo(() => products.filter(p => p.featured).slice(0, 8), [products])
-  const recentlyViewedProducts = useMemo(() => recentlyViewed.map(id => products.find(p => p.id === id)).filter((p): p is Product => Boolean(p)).slice(0, 6), [products, recentlyViewed])
   // Hero showcase: one premium product — a large TV if available, otherwise the first featured item
   const heroProduct = useMemo(() => {
     const tvs = products.filter(p => p.category === 'Televisions' && p.image)
@@ -596,18 +587,6 @@ function ProductCard({ product, onClick, onAdd }: { product: Product; onClick: (
       </div>
       <div className="product-actions"><button className="add-to-cart" onClick={(e) => { e.stopPropagation(); onAdd() }}>Add to Cart</button></div>
     </div>
-  )
-}
-
-function HomeProductSection({ title, eyebrow, products, onOpen, onAdd, onViewAll, sectionId, tint }: { title: string; eyebrow: string; products: Product[]; onOpen: (product: Product) => void; onAdd: (product: Product) => void; onViewAll?: () => void; sectionId?: string; tint?: 'blue' | 'cream' | 'grey' }) {
-  return (
-    <section className={`home-section${tint ? ` home-section-tint tint-${tint}` : ''}`} id={sectionId}>
-      <div className="home-section-heading">
-        <div><span className="eyebrow">{eyebrow}</span><h2>{title}</h2></div>
-        {onViewAll && <button className="section-link" onClick={onViewAll}>View all <ArrowUpRight size={15} /></button>}
-      </div>
-      <div className="product-grid">{products.map(product => <ProductCard key={product.id} product={product} onClick={() => onOpen(product)} onAdd={() => onAdd(product)} />)}</div>
-    </section>
   )
 }
 
