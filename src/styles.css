@@ -164,6 +164,18 @@ input, select, textarea { font: inherit; }
 .brand-list button:hover { border-color: var(--gold); color: var(--gold-dark); }
 .brand-list button small { color: var(--muted-light); font-size: 10px; font-weight: 600; }
 
+/* ── Testimonials ── */
+.testimonials { margin-top: 56px; }
+.testimonials-grid { display: grid; gap: 14px; grid-template-columns: repeat(4, 1fr); }
+.testimonial-card { background: var(--white); border: 1px solid var(--line); border-radius: var(--radius); display: flex; flex-direction: column; gap: 12px; padding: 22px 20px; transition: all var(--transition); }
+.testimonial-card:hover { border-color: #d9c27d; box-shadow: var(--shadow); transform: translateY(-4px); }
+.testimonial-stars { align-items: center; display: flex; gap: 2px; }
+.testimonial-stars svg { color: var(--gold); fill: var(--gold); }
+.testimonial-text { color: var(--ink); flex: 1; font-size: 13px; line-height: 1.65; }
+.testimonial-footer { border-top: 1px solid var(--line-soft); display: flex; flex-direction: column; gap: 2px; padding-top: 12px; }
+.testimonial-name { font-family: Manrope, sans-serif; font-size: 13px; }
+.testimonial-meta { color: var(--muted); font-size: 11px; }
+
 /* ── Service Band ── */
 .service-band { display: grid; gap: 16px; grid-template-columns: repeat(3, 1fr); margin-top: 56px; }
 .service-card { align-items: flex-start; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); display: flex; flex-direction: column; gap: 14px; padding: 30px 26px; }
@@ -359,6 +371,10 @@ input, select, textarea { font: inherit; }
   .home-section-heading, .brand-strip { align-items: flex-start; flex-direction: column; gap: 12px; }
   .home-section-heading h2 { font-size: 21px; }
   .home-section-heading { margin-bottom: 15px; }
+  .testimonials { margin-top: 34px; }
+  .testimonials-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .testimonial-card { padding: 18px 14px; gap: 9px; }
+  .testimonial-text { font-size: 12px; }
   .cta-band { margin-top: 34px; }
   .cta-band-inner { padding: 36px 20px; }
   .cta-band h3 { font-size: 21px; }

@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useCallback } from 'react'
 import { Search, ShoppingCart, X, Plus, Minus, Trash2, ArrowLeft, Check, Truck, Store, Loader, UserRound, ChevronRight, ShieldCheck, Headphones, Star, Award, PackageCheck, ArrowRight, Tag, Phone } from 'lucide-react'
 import { supabase } from './supabase'
 import { ProductImage } from './ProductImage'
-import { Product, CATEGORIES, BRANDS, formatNaira } from './data'
+import { Product, CATEGORIES, BRANDS, TESTIMONIALS, formatNaira } from './data'
 
 const PAGE_SIZE = 24
 
@@ -350,6 +350,29 @@ export default function App() {
                     return <button key={brand} onClick={() => navigate('brand', brand)}>{brand} <small>{brandCount}</small></button>
                   })}
                 </div>
+              </div>
+            </section>
+
+            {/* Customer reviews */}
+            <section className="testimonials">
+              <div className="home-section-heading why-us-heading">
+                <div><span className="eyebrow">Customer reviews</span><h2>What our customers say</h2></div>
+              </div>
+              <div className="testimonials-grid">
+                {TESTIMONIALS.map(t => (
+                  <div key={t.name} className="testimonial-card">
+                    <div className="testimonial-stars">
+                      {Array.from({ length: 5 }, (_, i) => (
+                        <Star key={i} size={14} style={i >= t.rating ? { fill: 'none', color: 'var(--line)' } : undefined} />
+                      ))}
+                    </div>
+                    <p className="testimonial-text">“{t.text}”</p>
+                    <div className="testimonial-footer">
+                      <span className="testimonial-name">{t.name} — {t.location}</span>
+                      <span className="testimonial-meta">Purchased: {t.purchased}</span>
+                    </div>
+                  </div>
+                ))}
               </div>
             </section>
 

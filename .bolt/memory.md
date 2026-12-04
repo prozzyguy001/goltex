@@ -24,9 +24,11 @@
 - Six product sections on homepage, each with a subtle tinted band (light blue / cream / grey): Popular products, Home appliances, Audio & sound systems, Air conditioners, Refrigerators & freezers, Cookers & kitchen appliances — each with a "View all" link
 - Product grids: 4 columns desktop → 2 on phones; tinted sections are full-bleed rounded bands; hero collage stacks on mobile
 - Existing sections preserved: trust strip, categories, promo banner, brands, latest arrivals, services
-- Mobile-only welcome/intro block (dark black bg, gold accents, white text) added between hero and trust strip: small gold "Goldtex" label, headline "Upgrade Your Lifestyle with Quality Electronics!", supporting text, gold-highlighted tagline, and an "Explore Products" button linking to Shop All. Hidden on desktop (720px breakpoint); no complex animations
+- Mobile-only welcome/intro block (dark black bg, gold accents, white text) added between hero and trust strip; hidden on desktop (720px breakpoint); no complex animations
 - Cart panel is a slide-out/sidebar routing to checkout via "Proceed to Checkout"; checkout has contact form (name, phone), delivery method (home vs pickup), order summary; address required only for home delivery; confirmation shows order code + next steps
 - Price-on-request items show a notice instead of being checkout-able
+- Static testimonials section added between the brands strip and the CTA ("What our customers say."): four review cards with gold star ratings, comment, customer name/city, and purchased item; cards stack to two columns on phones
+- Testimonial content is sample/placeholder data stored in `data.ts` — to be replaced with real customer feedback later (possibly DB-backed)
 - User values targeted, minimal-change corrections — preserve existing layout, colors, and styling; never redesign or remove content unless asked; mobile/desktop designs should stay independent where possible
 
 ## Decisions, constraints & rationale
@@ -35,7 +37,7 @@
 - Products table locked to read-only for anon (no INSERT/UPDATE/DELETE through the website)
 - Orders created via a PostgreSQL SECURITY DEFINER RPC validating inputs server-side — prevents client-side price/quantity tampering; anon has no direct INSERT on orders/order_items
 - Security advisor warnings on the RPC are expected and accepted (returns only order code, no sensitive data)
-- All homepage imagery must be genuine catalogue images — no fabricated/placeholder product visuals
+- All homepage imagery must be genuine catalogue images — no fabricated/placeholder product visuals (testimonial text placeholders accepted, no fake product images)
 - User rejects complicated animations, excessive graphics, or unnecessary sections — prefers simple, clean additions
 - Build is verified passing before considering work complete
 
@@ -46,3 +48,4 @@
 - No inventory deduction logic — unclear if stock levels are tracked
 - Delivery fee calculation not mentioned — assumes free or manual
 - No authentication system for admin to manage products or view orders
+- Reviews are hardcoded samples; undecided whether they will be replaced manually or sourced from the database
