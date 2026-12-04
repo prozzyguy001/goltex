@@ -51,7 +51,6 @@ export default function App() {
   const [coSubmitting, setCoSubmitting] = useState(false)
   const [coError, setCoError] = useState('')
   const [searchFocused, setSearchFocused] = useState(false)
-  const [recentlyViewed, setRecentlyViewed] = useState<string[]>([])
 
   useEffect(() => {
     let mounted = true
@@ -196,63 +195,19 @@ export default function App() {
   }, [products])
 
   const featured = useMemo(() => products.filter(p => p.featured).slice(0, 8), [products])
-  const latestArrivals = useMemo(() => [...products].sort((a, b) => (b.created_at || '').localeCompare(a.created_at || '')).slice(0, 8), [products])
   const recentlyViewedProducts = useMemo(() => recentlyViewed.map(id => products.find(p => p.id === id)).filter((p): p is Product => Boolean(p)).slice(0, 6), [products, recentlyViewed])
-  // Hero collage: one genuine product from each major category
-  const heroCollage = useMemo(() => {
-    const picks: Product[] = []
-    const seen = new Set<string>()
-    for (const cat of ['Televisions', 'Refrigerators', 'Air Conditioners', 'Cookers', 'Washing Machines', 'Audio']) {
-      const p = products.find(p => p.category === cat && !seen.has(p.id))
-      if (p) { picks.push(p); seen.add(p.id) }
-    }
-    return picks.slice(0, 5)
-  }, [products])
-
-  // Homepage showcase sections built from the real catalogue
-  const homeSections = useMemo((): { title: string; eyebrow: string; products: Product[]; linkCategory?: string; tint?: 'blue' | 'cream' | 'grey' }[] => {
-    const byCat = (cat: string) => products.filter(p => p.category === cat)
-    const mix = (cats: string[], n = 8): Product[] => {
-      const pools = cats.map(byCat).filter(pool => pool.length > 0)
-      const out: Product[] = []
-      for (let i = 0; out.length < n && pools.some(pool => pool.length > i); i++)
-        for (const pool of pools) { if (pool[i] && out.length < n) out.push(pool[i]) }
-      return out
-    }
-    const sections: { title: string; eyebrow: string; products: Product[]; linkCategory?: string; tint?: 'blue' | 'cream' | 'grey' }[] = []
-    // Round-robin across major categories so popular picks include TVs, fridges, ACs… not one brand's block
-    const popularMix = mix(['Televisions', 'Refrigerators', 'Air Conditioners', 'Cookers', 'Audio', 'Washing Machines', 'Freezers', 'Kitchen Appliances'], 8)
-    if (popularMix.length >= 4) sections.push({ title: 'Popular products', eyebrow: 'What shoppers are choosing', products: popularMix, tint: 'blue' })
-    const tvs = byCat('Televisions').slice(0, 8)
-    if (tvs.length >= 4) sections.push({ title: 'Televisions', eyebrow: 'Big screens, sharp picture', products: tvs, linkCategory: 'Televisions', tint: 'grey' })
-    const appliances = mix(['Refrigerators', 'Washing Machines', 'Freezers', 'Kitchen Appliances'])
-    if (appliances.length >= 4) sections.push({ title: 'Home appliances', eyebrow: 'For every room in the house', products: appliances, tint: 'grey' })
-    const audio = byCat('Audio').slice(0, 8)
-    if (audio.length >= 4) sections.push({ title: 'Audio & sound systems', eyebrow: 'Feel every beat', products: audio, linkCategory: 'Audio', tint: 'cream' })
-    const acs = byCat('Air Conditioners').slice(0, 8)
-    if (acs.length >= 4) sections.push({ title: 'Air conditioners', eyebrow: 'Stay cool all year', products: acs, linkCategory: 'Air Conditioners', tint: 'blue' })
-    const cooling = mix(['Refrigerators', 'Freezers'])
-    if (cooling.length >= 4) sections.push({ title: 'Refrigerators & freezers', eyebrow: 'Keep it fresh', products: cooling, tint: 'grey' })
-    const kitchen = mix(['Cookers', 'Kitchen Appliances'])
-    if (kitchen.length >= 4) sections.push({ title: 'Cookers & kitchen appliances', eyebrow: 'Cook like a pro', products: kitchen, tint: 'cream' })
-    return sections
-  }, [products])
-
-  // Best deals - products with price, sorted by lowest price for "affordable" angle
-  const bestDeals = useMemo(() => {
-    return products.filter(p => p.price && p.price > 0).sort((a, b) => (a.price || 0) - (b.price || 0)).slice(0, 4)
-  }, [products])
+  // Hero showcase: one premium product — a large TV if available, otherwise the first featured item
+  const heroProduct = useMemo(() => {
+    const tvs = products.filter(p => p.category === 'Televisions' && p.image)
+    const pick = tvs.find(p => /86|98|75|65/i.test(p.name || '')) || tvs[0]
+    return pick || featured[0] || products[0] || null
+  }, [products, featured])
 
   const searchSuggestions = useMemo(() => {
     const query = search.trim().toLowerCase()
     if (!query) return []
     return products.filter(p => [p.name, p.model, p.brand, p.category].some(value => value?.toLowerCase().includes(query))).slice(0, 6)
   }, [products, search])
-
-  const categoryTiles = useMemo(() => {
-    return allCategories.map(category => ({ ...category, product: products.find(p => p.category === category.name) }))
-      .filter(category => category.product)
-  }, [allCategories, products])
 
   if (loading) return (
     <div className="loading"><div className="spinner" /> Loading products…</div>
@@ -343,27 +298,23 @@ export default function App() {
           <div className="home-hero-bg-shape shape-1" />
           <div className="home-hero-bg-shape shape-2" />
           <div className="home-hero-copy">
-            <div className="hero-badge"><Star size={13} /> Trusted electronics retailer in Nigeria</div>
-            <h1>Better technology for <span>everyday living.</span></h1>
-            <p>Explore carefully selected electronics, home appliances, and sound systems from the world's leading brands — with clear prices and friendly, personal support.</p>
+            <div className="hero-badge"><Star size={13} /> Goldtex International Company Ltd.</div>
+            <h1>Upgrade Your World. <span>Experience Better Living.</span></h1>
+            <p>Discover a world of quality electronics and home appliances at Goldtex International Company Ltd. From everyday essentials to modern technology, we bring you quality products, trusted brands and great value you can count on.</p>
             <div className="hero-actions">
-              <button className="btn btn-primary" onClick={() => navigate('products')}>Shop now <ArrowRight size={16} /></button>
-              <button className="btn btn-outline" onClick={() => document.getElementById('collections')?.scrollIntoView({ behavior: 'smooth' })}>Explore collections</button>
+              <button className="btn btn-primary" onClick={() => navigate('products')}>Explore Our Store <ArrowRight size={16} /></button>
+              <button className="btn btn-outline" onClick={handleContactClick}>Contact Us</button>
             </div>
             <div className="hero-proof">
-              <span><ShieldCheck size={17} /> Secure order handling</span>
+              <span><ShieldCheck size={17} /> Quality products</span>
               <span><Truck size={17} /> Delivery or pickup</span>
-              <span><PackageCheck size={17} /> Genuine products only</span>
+              <span><PackageCheck size={17} /> Trusted brands</span>
             </div>
           </div>
           <div className="home-hero-visual">
-            {heroCollage.length >= 3 ? (
-              <div className="hero-collage">
-                {heroCollage.map((p, i) => (
-                  <button key={p.id} className={`hero-tile hero-tile-${i + 1}`} onClick={() => openProduct(p)} aria-label={p.name}>
-                    <ProductImage product={p} />
-                  </button>
-                ))}
+            {heroProduct ? (
+              <div className="hero-showcase">
+                <ProductImage product={heroProduct} />
               </div>
             ) : <div className="hero-visual-empty">Goldtex Electronics</div>}
           </div>
@@ -375,76 +326,27 @@ export default function App() {
 
         {route.page === 'home' && (
           <>
-            {/* Mobile welcome intro */}
-            <section className="mobile-intro">
-              <span className="mobile-intro-eyebrow">Goldtex International Company Ltd.</span>
-              <h2>Upgrade Your Lifestyle with Quality Electronics!</h2>
-              <p>Discover quality electronics and home appliances from trusted brands, all in one place. Great products, honest prices, and reliable customer service.</p>
-              <em>Quality You Can Trust. Value You Deserve.</em>
-              <button className="btn btn-primary" onClick={() => navigate('products')}>Explore Products <ArrowRight size={15} /></button>
+            {/* Business introduction */}
+            <section className="business-intro">
+              <span className="intro-eyebrow">Goldtex International Company Ltd.</span>
+              <h2>More Than Just Electronics. <em>It's Better Living.</em></h2>
+              <p>At Goldtex International Company Ltd., we believe quality technology should make everyday life easier and better. Explore a wide selection of electronics and home appliances, carefully selected to bring convenience, comfort and value to your home.</p>
+              <button className="btn btn-primary" onClick={() => navigate('products')}>Discover our products <ArrowRight size={15} /></button>
             </section>
 
-            {/* Trust strip */}
-            <section className="trust-strip">
-              <div className="trust-item"><ShieldCheck size={22} /><span><strong>Secure Ordering</strong><small>Place orders with confidence</small></span></div>
-              <div className="trust-item"><Truck size={22} /><span><strong>Nationwide Delivery</strong><small>Or collect from our store</small></span></div>
-              <div className="trust-item"><Award size={22} /><span><strong>Genuine Products</strong><small>From authorised brands only</small></span></div>
-              <div className="trust-item"><Headphones size={22} /><span><strong>Personal Support</strong><small>We contact you after ordering</small></span></div>
-            </section>
-
-            {/* Categories with images */}
-            <section className="home-section" id="categories">
-              <div className="home-section-heading">
-                <div><span className="eyebrow">Browse the store</span><h2>Shop by category</h2></div>
-                <button className="section-link" onClick={() => navigate('products')}>View all products <ArrowUpRight size={15} /></button>
+            {/* Trust / why shop with us */}
+            <section className="why-us">
+              <div className="home-section-heading why-us-heading">
+                <div><span className="eyebrow">Why shop with Goldtex</span><h2>The Goldtex promise</h2></div>
               </div>
-              <div className="category-feature-grid">
-                {categoryTiles.map(({ name, count, product }) => product && (
-                  <button key={name} className="category-feature-card" onClick={() => navigate('category', name)}>
-                    <ProductImage product={product} />
-                    <span className="category-feature-overlay">
-                      <strong>{name}</strong>
-                      <small>{count} products <ChevronRight size={14} /></small>
-                    </span>
-                  </button>
-                ))}
+              <div className="why-us-grid">
+                <div className="why-card"><Award size={26} /><strong>Quality Products</strong><small>Every item is carefully selected and built to last.</small></div>
+                <div className="why-card"><ShieldCheck size={26} /><strong>Trusted Brands</strong><small>Authorised products from names you know and trust.</small></div>
+                <div className="why-card"><Tag size={26} /><strong>Great Value</strong><small>Fair, transparent pricing with no hidden costs.</small></div>
+                <div className="why-card"><Headphones size={26} /><strong>Customer Support</strong><small>Real people, ready to help before and after you buy.</small></div>
+                <div className="why-card"><ShoppingCart size={26} /><strong>Convenient Shopping</strong><small>Order in minutes — delivery or store pickup available.</small></div>
               </div>
             </section>
-
-            {/* Featured products */}
-            {featured.length > 0 && (
-              <HomeProductSection title="Featured products" eyebrow="Selected by Goldtex" products={featured} onOpen={openProduct} onAdd={addToCart} onViewAll={() => navigate('products')} sectionId="collections" />
-            )}
-
-            {/* Promotional banner */}
-            <section className="promo-banner">
-              <div className="promo-banner-content">
-                <div className="promo-badge"><Zap size={14} /> Best Value</div>
-                <h3>Affordable electronics, genuine quality</h3>
-                <p>Browse our most affordable picks — real products from real brands, with our transparent 10% markup. No hidden fees, no inflated prices.</p>
-                <button className="btn btn-light" onClick={() => navigate('products')}>Shop affordable picks <ArrowRight size={15} /></button>
-              </div>
-              <div className="promo-banner-decor" />
-            </section>
-
-            {/* Best deals row */}
-            {bestDeals.length >= 2 && (
-              <HomeProductSection title="Best value picks" eyebrow="Most affordable options" products={bestDeals} onOpen={openProduct} onAdd={addToCart} onViewAll={() => navigate('products')} />
-            )}
-
-            {/* Home showcase sections */}
-            {homeSections.map(section => (
-              <HomeProductSection
-                key={section.title}
-                title={section.title}
-                eyebrow={section.eyebrow}
-                products={section.products}
-                tint={section.tint}
-                onOpen={openProduct}
-                onAdd={addToCart}
-                onViewAll={section.linkCategory ? () => navigate('category', section.linkCategory!) : () => navigate('products')}
-              />
-            ))}
 
             {/* Brand strip */}
             <section className="brand-strip-section" id="brands">
@@ -460,10 +362,14 @@ export default function App() {
               </div>
             </section>
 
-            {/* Latest arrivals */}
-            {latestArrivals.length > 0 && (
-              <HomeProductSection title="Latest arrivals" eyebrow="Fresh catalogue additions" products={latestArrivals} onOpen={openProduct} onAdd={addToCart} onViewAll={() => navigate('products')} />
-            )}
+            {/* Call to action */}
+            <section className="cta-band">
+              <div className="cta-band-inner">
+                <h3>Ready to Experience Better Shopping?</h3>
+                <p>Find the electronics and home appliances you need, all in one place.</p>
+                <button className="btn btn-light" onClick={() => navigate('products')}>Shop Now <ArrowRight size={15} /></button>
+              </div>
+            </section>
 
             {/* Service band */}
             <section className="service-band" id="contact">
@@ -480,11 +386,6 @@ export default function App() {
                 <span><strong>Order with confidence</strong><small>Place your order and we'll contact you to arrange payment and delivery.</small></span>
               </div>
             </section>
-
-            {/* Recently viewed */}
-            {recentlyViewedProducts.length > 0 && (
-              <HomeProductSection title="Recently viewed" eyebrow="Pick up where you left off" products={recentlyViewedProducts} onOpen={openProduct} onAdd={addToCart} />
-            )}
           </>
         )}
 
