@@ -28,6 +28,10 @@ declare module 'lucide-react' {
   export const ArrowRight: React.FC<LucideProps>
   export const Tag: React.FC<LucideProps>
   export const Phone: React.FC<LucideProps>
+  export const Copy: React.FC<LucideProps>
+  export const MessageCircle: React.FC<LucideProps>
+  export const Lock: React.FC<LucideProps>
+  export const RefreshCw: React.FC<LucideProps>
   const _: any
   export default _
 }

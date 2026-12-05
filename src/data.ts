@@ -101,6 +101,19 @@ export const TESTIMONIALS: Testimonial[] = [
   },
 ]
 
+export const BANK_DETAILS = {
+  bank: 'Moniepoint',
+  accountNumber: '5006095965',
+  accountName: 'Goldtex Electronics',
+}
+
+export const WHATSAPP_NUMBER = '2348035908316'
+export const BUSINESS_PHONE_DISPLAY = '+234 803 590 8316'
+
+export function whatsappUrl(message: string): string {
+  return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`
+}
+
 export function formatNaira(amount: number): string {
   return new Intl.NumberFormat('en-NG', {
     style: 'currency',

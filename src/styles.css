@@ -176,6 +176,60 @@ input, select, textarea { font: inherit; }
 .testimonial-name { font-family: Manrope, sans-serif; font-size: 13px; }
 .testimonial-meta { color: var(--muted); font-size: 11px; }
 
+/* ── Payment Instructions ── */
+.pay-card { background: var(--white); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow); margin: 0 auto 18px; max-width: 540px; padding: 26px 24px; text-align: left; }
+.pay-title { font-family: Manrope, sans-serif; font-size: 17px; margin-bottom: 16px; }
+.pay-total { align-items: center; background: var(--gold-soft); border: 1px solid #ead899; border-radius: var(--radius); display: flex; justify-content: space-between; margin-bottom: 16px; padding: 14px 18px; }
+.pay-total span { color: var(--muted); font-size: 13px; font-weight: 700; }
+.pay-total strong { color: var(--gold-dark); font-family: Manrope, sans-serif; font-size: 24px; }
+.pay-details { border: 1px solid var(--line); border-radius: var(--radius); display: flex; flex-direction: column; gap: 0; overflow: hidden; }
+.pay-row { align-items: center; border-bottom: 1px solid var(--line-soft); display: flex; justify-content: space-between; padding: 13px 16px; }
+.pay-row:last-child { border-bottom: 0; }
+.pay-row span { color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.pay-row strong { font-size: 14px; }
+.pay-account { color: var(--gold-dark); font-family: Manrope, sans-serif; font-size: 21px !important; letter-spacing: .12em; }
+.pay-copy-btn { margin-top: 14px; width: 100%; justify-content: center; letter-spacing: .04em; }
+.pay-instructions { color: var(--muted); font-size: 13px; line-height: 1.65; margin-top: 16px; }
+.pay-whatsapp-btn { background: #25d366; color: #fff; font-size: 14px; justify-content: center; letter-spacing: .03em; margin: 0 auto 18px; max-width: 540px; padding: 16px 22px; width: 100%; }
+.pay-whatsapp-btn:hover { background: #1fb855; box-shadow: 0 8px 18px rgba(37,211,102,.3); transform: translateY(-2px); }
+.pay-status-card { margin-bottom: 18px; text-align: center; }
+
+/* ── Customer Care ── */
+.customer-care { background: linear-gradient(120deg, var(--cream-tint) 0%, #fff 50%, var(--blue-tint) 100%); border: 1px solid var(--line); border-radius: var(--radius-lg); margin-top: 56px; overflow: hidden; }
+.customer-care-inner { align-items: center; display: flex; flex-direction: column; padding: 44px 26px; text-align: center; }
+.customer-care-inner h2 { font-family: Manrope, sans-serif; font-size: clamp(23px, 3vw, 30px); letter-spacing: -.04em; }
+.customer-care-inner p { color: var(--muted); line-height: 1.65; margin: 12px auto 18px; max-width: 520px; }
+.customer-care-phone { align-items: center; background: var(--white); border: 1px solid var(--line); border-radius: 999px; color: var(--gold-dark); display: inline-flex; font-family: Manrope, sans-serif; font-size: 17px; font-weight: 800; gap: 9px; margin-bottom: 20px; padding: 12px 24px; box-shadow: var(--shadow); }
+.customer-care-phone svg { color: var(--gold); }
+.customer-care-phone small { color: var(--muted); font-family: 'DM Sans', sans-serif; font-size: 11px; font-weight: 600; }
+.customer-care-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.btn-whatsapp { background: #25d366; color: #fff; }
+.btn-whatsapp:hover { background: #1fb855; box-shadow: 0 8px 18px rgba(37,211,102,.3); transform: translateY(-2px); }
+
+/* ── Admin Dashboard ── */
+.admin-login { display: flex; justify-content: center; padding: 40px 0; }
+.admin-login-card { background: var(--white); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 14px; max-width: 380px; padding: 34px 28px; text-align: center; width: 100%; }
+.admin-login-icon { align-items: center; background: var(--gold-soft); border-radius: 50%; color: var(--gold-dark); display: flex; height: 56px; justify-content: center; margin: 0 auto; width: 56px; }
+.admin-login-card h2 { font-family: Manrope, sans-serif; font-size: 22px; }
+.admin-login-card p { color: var(--muted); font-size: 13px; }
+.admin-orders { display: flex; flex-direction: column; gap: 14px; }
+.admin-order-card { background: var(--white); border: 1px solid var(--line); border-radius: var(--radius); display: flex; flex-direction: column; gap: 12px; padding: 18px 20px; }
+.admin-order-head { align-items: center; display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; }
+.admin-order-code { color: var(--gold-dark); font-family: Manrope, sans-serif; font-size: 16px; font-weight: 800; letter-spacing: .04em; }
+.admin-order-status { background: var(--white); border: 1.5px solid; border-radius: 999px; font-size: 11px; font-weight: 800; padding: 4px 12px; }
+.admin-order-date { color: var(--muted); font-size: 12px; }
+.admin-order-customer { border-bottom: 1px solid var(--line-soft); display: flex; flex-direction: column; font-size: 13px; gap: 3px; padding-bottom: 11px; }
+.admin-order-customer small { color: var(--muted); font-size: 12px; }
+.admin-order-items { display: flex; flex-direction: column; gap: 5px; font-size: 13px; }
+.admin-order-item { display: flex; justify-content: space-between; gap: 12px; }
+.admin-order-item span:first-child { color: var(--ink); }
+.admin-order-item span:last-child { color: var(--muted); white-space: nowrap; }
+.admin-order-foot { align-items: center; border-top: 1px solid var(--line-soft); display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; padding-top: 12px; }
+.admin-order-total { color: var(--gold-dark); font-family: Manrope, sans-serif; font-size: 15px; font-weight: 800; }
+.admin-status-select { min-width: 190px; }
+.footer-admin-link { color: #6b7280; margin-left: 10px; opacity: .55; }
+.footer-admin-link:hover { color: #aeb5bc; opacity: 1; }
+
 /* ── Service Band ── */
 .service-band { display: grid; gap: 16px; grid-template-columns: repeat(3, 1fr); margin-top: 56px; }
 .service-card { align-items: flex-start; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); display: flex; flex-direction: column; gap: 14px; padding: 30px 26px; }
@@ -375,6 +429,16 @@ input, select, textarea { font: inherit; }
   .testimonials-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
   .testimonial-card { padding: 18px 14px; gap: 9px; }
   .testimonial-text { font-size: 12px; }
+  .customer-care { margin-top: 34px; }
+  .customer-care-inner { padding: 32px 18px; }
+  .customer-care-phone { font-size: 15px; padding: 10px 18px; }
+  .customer-care-actions .btn { flex: 1; }
+  .pay-card { padding: 20px 16px; }
+  .pay-account { font-size: 18px !important; }
+  .pay-total strong { font-size: 20px; }
+  .pay-whatsapp-btn { font-size: 13px; padding: 15px 14px; text-align: center; }
+  .admin-order-foot { align-items: stretch; flex-direction: column; }
+  .admin-status-select { width: 100%; }
   .cta-band { margin-top: 34px; }
   .cta-band-inner { padding: 36px 20px; }
   .cta-band h3 { font-size: 21px; }

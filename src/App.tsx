@@ -1,10 +1,20 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
-import { Search, ShoppingCart, X, Plus, Minus, Trash2, ArrowLeft, Check, Truck, Store, Loader, UserRound, ChevronRight, ShieldCheck, Headphones, Star, Award, PackageCheck, ArrowRight, Tag, Phone } from 'lucide-react'
+import { Search, ShoppingCart, X, Plus, Minus, Trash2, ArrowLeft, Check, Truck, Store, Loader, UserRound, ChevronRight, ShieldCheck, Headphones, Star, Award, PackageCheck, ArrowRight, Tag, Phone, Copy, MessageCircle, Lock, RefreshCw } from 'lucide-react'
 import { supabase } from './supabase'
 import { ProductImage } from './ProductImage'
-import { Product, CATEGORIES, BRANDS, TESTIMONIALS, formatNaira } from './data'
+import { Product, CATEGORIES, BRANDS, TESTIMONIALS, BANK_DETAILS, BUSINESS_PHONE_DISPLAY, WHATSAPP_NUMBER, whatsappUrl, formatNaira } from './data'
 
 const PAGE_SIZE = 24
+const ORDER_STATUSES = ['Pending Payment', 'Payment Under Review', 'Payment Confirmed', 'Processing', 'Ready for Delivery', 'Delivered', 'Cancelled']
+const STATUS_COLORS: Record<string, string> = {
+  'Pending Payment': '#b8860b',
+  'Payment Under Review': '#1a6fb5',
+  'Payment Confirmed': '#198754',
+  'Processing': '#1a6fb5',
+  'Ready for Delivery': '#198754',
+  'Delivered': '#198754',
+  'Cancelled': '#c53b3b',
+}
 
 interface CartItem { product: Product; qty: number }
 
@@ -40,6 +50,9 @@ export default function App() {
   const [cart, setCart] = useState<CartItem[]>([])
   const [toast, setToast] = useState('')
   const [orderCode, setOrderCode] = useState('')
+  const [orderTotal, setOrderTotal] = useState(0)
+  const [orderSummary, setOrderSummary] = useState<CartItem[]>([])
+  const [copied, setCopied] = useState(false)
 
   const [coName, setCoName] = useState('')
   const [coPhone, setCoPhone] = useState('')
@@ -152,9 +165,18 @@ export default function App() {
     }
 
     setOrderCode(data as string)
+    setOrderTotal(cart.reduce((s, i) => s + (i.product.price || 0) * i.qty, 0))
+    setOrderSummary(cart.filter(i => i.product.price && i.product.price > 0))
     setCart([])
-    navigate('confirmation')
+    navigate('payment')
   }, [cart, coName, coPhone, coEmail, coMethod, coAddress, coNotes])
+
+  const copyAccountNumber = useCallback(() => {
+    const done = () => { setCopied(true); setToast('Account number copied'); setTimeout(() => setCopied(false), 2000) }
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(BANK_DETAILS.accountNumber).then(done).catch(() => done())
+    } else { done() }
+  }, [])
 
   const filtered = useMemo(() => {
     let r = products
@@ -376,6 +398,20 @@ export default function App() {
               </div>
             </section>
 
+            {/* Customer care */}
+            <section className="customer-care" id="customer-care">
+              <div className="customer-care-inner">
+                <span className="eyebrow">Customer care</span>
+                <h2>Need Assistance? We're Here to Help!</h2>
+                <p>For enquiries, product information, order assistance or any questions, feel free to contact our customer care team.</p>
+                <div className="customer-care-phone"><Phone size={18} /> {BUSINESS_PHONE_DISPLAY} <small>· Call or WhatsApp</small></div>
+                <div className="customer-care-actions">
+                  <a className="btn btn-primary" href={`tel:+${WHATSAPP_NUMBER}`}><Phone size={15} /> CALL US</a>
+                  <a className="btn btn-whatsapp" href={whatsappUrl('Hello Goldtex, I have an enquiry about your products.')} target="_blank" rel="noreferrer"><MessageCircle size={15} /> CHAT ON WHATSAPP</a>
+                </div>
+              </div>
+            </section>
+
             {/* Call to action */}
             <section className="cta-band">
               <div className="cta-band-inner">
@@ -403,6 +439,9 @@ export default function App() {
           </>
         )}
 
+        {/* Admin dashboard */}
+        {route.page === 'admin' && <AdminDashboard />}
+
         {/* Checkout page */}
         {route.page === 'checkout' && (
           <CheckoutPage
@@ -424,13 +463,17 @@ export default function App() {
           />
         )}
 
-        {/* Order confirmation page */}
-        {route.page === 'confirmation' && (
-          <ConfirmationPage
+        {/* Bank transfer payment instructions page */}
+        {route.page === 'payment' && orderCode && (
+          <PaymentInstructionsPage
             orderCode={orderCode}
-            coMethod={coMethod}
+            orderTotal={orderTotal}
+            items={orderSummary}
             coName={coName}
             coPhone={coPhone}
+            coMethod={coMethod}
+            copied={copied}
+            onCopy={copyAccountNumber}
             onContinue={() => { navigate('home'); setOrderCode('') }}
           />
         )}
@@ -589,10 +632,10 @@ export default function App() {
             <p className="footer-company">GOLDTEX INTERNATIONAL COMPANY LTD</p>
           </div>
           <div className="footer-column"><strong>Shop</strong><button onClick={() => navigate('products')}>All products</button><button onClick={() => document.getElementById('categories')?.scrollIntoView({ behavior: 'smooth' })}>Categories</button><button onClick={() => document.getElementById('brands')?.scrollIntoView({ behavior: 'smooth' })}>Brands</button><button onClick={() => navigate('checkout')}>Checkout</button></div>
-          <div className="footer-column"><strong>Support</strong><button onClick={handleContactClick}>Contact support</button><span>Order code support</span><span>Delivery or store pickup</span><span>Payment on confirmation</span></div>
+          <div className="footer-column"><strong>Support</strong><a href={`tel:+${WHATSAPP_NUMBER}`}>Call: {BUSINESS_PHONE_DISPLAY}</a><a href={whatsappUrl('Hello Goldtex, I have an enquiry about your products.')} target="_blank" rel="noreferrer">WhatsApp: {BUSINESS_PHONE_DISPLAY}</a><button onClick={handleContactClick}>Contact support</button><span>Order code support</span><span>Delivery or store pickup</span></div>
           <div className="footer-column"><strong>Popular categories</strong>{allCategories.slice(0, 5).map(category => <button key={category.name} onClick={() => navigate('category', category.name)}>{category.name}</button>)}</div>
         </div>
-        <div className="footer-copy">© {new Date().getFullYear()} Goldtex International Company Ltd. All rights reserved.</div>
+        <div className="footer-copy">© {new Date().getFullYear()} Goldtex International Company Ltd. All rights reserved. <a className="footer-admin-link" href="#/admin">Staff</a></div>
       </footer>
     </>
   )
@@ -754,36 +797,233 @@ function CheckoutPage(props: CheckoutPageProps) {
   )
 }
 
-function ConfirmationPage({ orderCode, coMethod, coName, coPhone, onContinue }: {
+function PaymentInstructionsPage({ orderCode, orderTotal, items, coName, coPhone, coMethod, copied, onCopy, onContinue }: {
   orderCode: string
-  coMethod: 'delivery' | 'pickup'
+  orderTotal: number
+  items: CartItem[]
   coName: string
   coPhone: string
+  coMethod: 'delivery' | 'pickup'
+  copied: boolean
+  onCopy: () => void
   onContinue: () => void
 }) {
+  const waMessage = `Hello Goldtex, I have placed an order on your website and completed my bank transfer. Please find my order details below. I am sending my payment receipt for confirmation and would like to proceed with delivery arrangements.\n\nName: ${coName}\nOrder Number: ${orderCode}\nPhone: ${coPhone}\nDelivery: ${coMethod === 'delivery' ? 'Home delivery' : 'Store pickup'}\n\nItems ordered:\n${items.map(i => `• ${i.product.name}${i.product.model ? ` (${i.product.model})` : ''} x ${i.qty} — ${formatNaira((i.product.price || 0) * i.qty)}`).join('\n')}\n\nTotal Amount: ${formatNaira(orderTotal)}\n\nI have transferred ${formatNaira(orderTotal)} to your ${BANK_DETAILS.bank} account. Please find my payment receipt attached.`
+
   return (
     <section className="section" style={{ paddingTop: 0 }}>
       <div className="confirmation">
         <div className="confirmation-icon"><Check size={48} /></div>
-        <h2 className="confirmation-title">Order Placed Successfully!</h2>
-        <p className="confirmation-subtitle">Thank you{coName ? `, ${coName}` : ''}. Your order has been received.</p>
+        <h2 className="confirmation-title">Order Received Successfully!</h2>
+        <p className="confirmation-subtitle">Thank you{coName ? `, ${coName}` : ''}. Please complete your bank transfer below.</p>
 
         <div className="confirmation-card">
-          <div className="confirmation-label">Your Order Code</div>
+          <div className="confirmation-label">Your Order Number</div>
           <div className="confirmation-code">{orderCode}</div>
+        </div>
+
+        <div className="pay-card">
+          <h3 className="pay-title">Pay by Bank Transfer</h3>
+          <div className="pay-total">
+            <span>Amount to transfer</span>
+            <strong>{formatNaira(orderTotal)}</strong>
+          </div>
+          <div className="pay-details">
+            <div className="pay-row"><span>Bank</span><strong>{BANK_DETAILS.bank}</strong></div>
+            <div className="pay-row">
+              <span>Account Number</span>
+              <strong className="pay-account">{BANK_DETAILS.accountNumber}</strong>
+            </div>
+            <div className="pay-row"><span>Account Name</span><strong>{BANK_DETAILS.accountName}</strong></div>
+          </div>
+          <button className="btn btn-outline pay-copy-btn" onClick={onCopy}>
+            {copied ? <><Check size={15} /> Copied!</> : <><Copy size={15} /> COPY ACCOUNT NUMBER</>}
+          </button>
+          <p className="pay-instructions">
+            Please transfer the exact order amount to the bank account provided above.
+            After completing your transfer, send your payment receipt to us on WhatsApp
+            for confirmation and delivery arrangements.
+          </p>
+        </div>
+
+        <a
+          className="btn btn-whatsapp pay-whatsapp-btn"
+          href={whatsappUrl(waMessage)}
+          target="_blank"
+          rel="noreferrer"
+        >
+          <MessageCircle size={18} /> SEND PAYMENT PROOF ON WHATSAPP
+        </a>
+
+        <div className="confirmation-card pay-status-card">
           <p className="confirmation-instructions">
-            Save this code — you'll need it when we contact you to arrange payment and{' '}
-            {coMethod === 'delivery' ? 'delivery' : 'pickup'}.
+            Your order has been received. Please complete your bank transfer and contact us
+            on WhatsApp with your payment receipt. Your order will be processed after payment confirmation.
           </p>
           <div className="confirmation-details">
             <div className="confirmation-detail-row"><span>Contact</span><span>{coPhone}</span></div>
             <div className="confirmation-detail-row"><span>Delivery</span><span>{coMethod === 'delivery' ? 'Home Delivery' : 'Store Pickup'}</span></div>
-            <div className="confirmation-detail-row"><span>Payment</span><span>Pending — we'll reach out to confirm</span></div>
+            <div className="confirmation-detail-row"><span>Payment</span><span>Pending Payment</span></div>
           </div>
         </div>
 
-        <button className="btn btn-primary confirmation-continue" onClick={onContinue}>Continue Shopping</button>
+        <button className="btn btn-outline confirmation-continue" onClick={onContinue}>Continue Shopping</button>
       </div>
+    </section>
+  )
+}
+
+const ADMIN_PASSCODE_KEY = 'goldtex-admin-passcode'
+
+interface AdminOrderItem { product_name: string; model: string; quantity: number; unit_price_ngn: number; line_total_ngn: number }
+interface AdminOrder {
+  order_code: string
+  customer_name: string
+  phone: string
+  email: string | null
+  delivery_method: string
+  delivery_address: string | null
+  notes: string | null
+  subtotal_ngn: number
+  total_ngn: number
+  status: string
+  items: AdminOrderItem[]
+  created_at: string
+}
+
+function AdminDashboard() {
+  const [passcode, setPasscode] = useState('')
+  const [signedIn, setSignedIn] = useState(() => sessionStorage.getItem(ADMIN_PASSCODE_KEY) === '1')
+  const [passcodeError, setPasscodeError] = useState('')
+  const [orders, setOrders] = useState<AdminOrder[] | null>(null)
+  const [loadingOrders, setLoadingOrders] = useState(false)
+  const [listError, setListError] = useState('')
+  const [updatingCode, setUpdatingCode] = useState('')
+  const [statusFilter, setStatusFilter] = useState('')
+
+  const loadOrders = useCallback(async (pc: string) => {
+    setLoadingOrders(true)
+    setListError('')
+    const { data, error: err } = await supabase.rpc('goldtex_admin_orders', { p_passcode: pc })
+    setLoadingOrders(false)
+    if (err) {
+      if (err.message.includes('Invalid admin passcode')) { sessionStorage.removeItem(ADMIN_PASSCODE_KEY); setSignedIn(false); setPasscode('') }
+      else setListError(err.message || 'Could not load orders')
+      return
+    }
+    setOrders((data as AdminOrder[]) || [])
+  }, [])
+
+  useEffect(() => {
+    if (!signedIn) return
+    const pc = sessionStorage.getItem(ADMIN_PASSCODE_KEY)
+    if (pc) loadOrders(pc)
+    else setSignedIn(false)
+  }, [signedIn, loadOrders])
+
+  const handleSignIn = async () => {
+    setPasscodeError('')
+    setLoadingOrders(true)
+    const { data, error: err } = await supabase.rpc('goldtex_admin_orders', { p_passcode: passcode })
+    setLoadingOrders(false)
+    if (err) { setPasscodeError(err.message.includes('Invalid admin passcode') ? 'Incorrect passcode. Please try again.' : err.message); return }
+    sessionStorage.setItem(ADMIN_PASSCODE_KEY, passcode)
+    setOrders((data as AdminOrder[]) || [])
+    setSignedIn(true)
+  }
+
+  const updateStatus = async (orderCode: string, status: string) => {
+    const pc = sessionStorage.getItem(ADMIN_PASSCODE_KEY)
+    if (!pc) { setSignedIn(false); return }
+    setUpdatingCode(orderCode)
+    const { error: err } = await supabase.rpc('goldtex_admin_update_order_status', { p_passcode: pc, p_order_code: orderCode, p_status: status })
+    setUpdatingCode('')
+    if (err) { setListError(err.message || 'Could not update order'); return }
+    setOrders(prev => prev ? prev.map(o => o.order_code === orderCode ? { ...o, status } : o) : prev)
+  }
+
+  if (!signedIn) {
+    return (
+      <section className="section" style={{ paddingTop: 0 }}>
+        <div className="admin-login">
+          <div className="admin-login-card">
+            <div className="admin-login-icon"><Lock size={26} /></div>
+            <h2>Admin Dashboard</h2>
+            <p>Enter the admin passcode to view and manage customer orders.</p>
+            <input
+              className={`form-input ${passcodeError ? 'has-error' : ''}`}
+              type="password"
+              value={passcode}
+              onChange={e => setPasscode(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Enter') handleSignIn() }}
+              placeholder="Admin passcode"
+            />
+            {passcodeError && <span className="form-error">{passcodeError}</span>}
+            <button className="btn btn-primary" style={{ width: '100%', justifyContent: 'center' }} disabled={loadingOrders || !passcode} onClick={handleSignIn}>
+              {loadingOrders ? <><Loader size={16} className="spin" /> Checking…</> : 'Sign In'}
+            </button>
+          </div>
+        </div>
+      </section>
+    )
+  }
+
+  const shown = (orders || []).filter(o => !statusFilter || o.status === statusFilter)
+
+  return (
+    <section className="section" style={{ paddingTop: 0 }}>
+      <div className="section-header">
+        <h2 className="section-title">Admin Dashboard</h2>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <select className="filter-select" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
+            <option value="">All Statuses</option>
+            {ORDER_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
+          </select>
+          <button className="btn btn-outline" style={{ padding: '6px 14px', fontSize: 13 }} disabled={loadingOrders} onClick={() => { const pc = sessionStorage.getItem(ADMIN_PASSCODE_KEY); if (pc) loadOrders(pc) }}><RefreshCw size={14} className={loadingOrders ? 'spin' : ''} /> Refresh</button>
+        </div>
+      </div>
+
+      {listError && <div className="checkout-error-box" style={{ marginBottom: 16 }}>{listError}</div>}
+
+      {loadingOrders && !orders ? (
+        <div className="loading"><div className="spinner" /> Loading orders…</div>
+      ) : shown.length === 0 ? (
+        <div className="empty"><div className="empty-icon">📋</div><p>No orders found{statusFilter ? ` with status "${statusFilter}"` : ' yet'}.</p></div>
+      ) : (
+        <div className="admin-orders">
+          {shown.map(o => (
+            <div key={o.order_code} className="admin-order-card">
+              <div className="admin-order-head">
+                <div>
+                  <span className="admin-order-code">{o.order_code}</span>
+                  <span className="admin-order-status" style={{ color: STATUS_COLORS[o.status] || 'var(--muted)', borderColor: STATUS_COLORS[o.status] || 'var(--muted)' }}>{o.status}</span>
+                </div>
+                <span className="admin-order-date">{new Date(o.created_at).toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short' })}</span>
+              </div>
+              <div className="admin-order-customer">
+                <strong>{o.customer_name}</strong> · {o.phone}{o.email ? ` · ${o.email}` : ''}
+                <small>{o.delivery_method === 'delivery' ? `Delivery — ${o.delivery_address}` : 'Store pickup'}{o.notes ? ` · Notes: ${o.notes}` : ''}</small>
+              </div>
+              <div className="admin-order-items">
+                {o.items.map((it, idx) => (
+                  <div key={idx} className="admin-order-item"><span>{it.product_name}{it.model ? ` (${it.model})` : ''} × {it.quantity}</span><span>{formatNaira(it.line_total_ngn)}</span></div>
+                ))}
+              </div>
+              <div className="admin-order-foot">
+                <div className="admin-order-total">Total: {formatNaira(o.total_ngn)}</div>
+                <select
+                  className="filter-select admin-status-select"
+                  value={o.status}
+                  disabled={updatingCode === o.order_code}
+                  onChange={e => updateStatus(o.order_code, e.target.value)}
+                >
+                  {ORDER_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
+                </select>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </section>
   )
 }
