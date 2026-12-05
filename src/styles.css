@@ -211,22 +211,50 @@ input, select, textarea { font: inherit; }
 .admin-login-card { background: var(--white); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 14px; max-width: 380px; padding: 34px 28px; text-align: center; width: 100%; }
 .admin-login-icon { align-items: center; background: var(--gold-soft); border-radius: 50%; color: var(--gold-dark); display: flex; height: 56px; justify-content: center; margin: 0 auto; width: 56px; }
 .admin-login-card h2 { font-family: Manrope, sans-serif; font-size: 22px; }
-.admin-login-card p { color: var(--muted); font-size: 13px; }
+.admin-login-card p { color: var(--muted); font-size: 13px; line-height: 1.5; }
+.link-btn { color: var(--gold-dark); font-size: 13px; font-weight: 700; }
+.link-btn:hover { text-decoration: underline; }
+.admin-tabs { border-bottom: 1px solid var(--line); display: flex; gap: 4px; margin-bottom: 22px; overflow-x: auto; scrollbar-width: none; }
+.admin-tab { color: var(--muted); font-size: 13px; font-weight: 700; padding: 11px 16px; position: relative; white-space: nowrap; }
+.admin-tab::after { background: var(--gold); bottom: -1px; content: ''; height: 2px; left: 12px; position: absolute; right: 12px; transform: scaleX(0); transition: transform var(--transition); }
+.admin-tab.active, .admin-tab:hover { color: var(--gold-dark); }
+.admin-tab.active::after { transform: scaleX(1); }
+.admin-stats { display: grid; gap: 12px; grid-template-columns: repeat(4, 1fr); }
+.admin-stat-card { background: var(--white); border: 1px solid var(--line); border-radius: var(--radius); display: flex; flex-direction: column; gap: 5px; padding: 18px 18px 15px; }
+.admin-stat-card small { color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+.admin-stat-card strong { font-family: Manrope, sans-serif; font-size: 22px; }
 .admin-orders { display: flex; flex-direction: column; gap: 14px; }
 .admin-order-card { background: var(--white); border: 1px solid var(--line); border-radius: var(--radius); display: flex; flex-direction: column; gap: 12px; padding: 18px 20px; }
 .admin-order-head { align-items: center; display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; }
-.admin-order-code { color: var(--gold-dark); font-family: Manrope, sans-serif; font-size: 16px; font-weight: 800; letter-spacing: .04em; }
+.admin-order-code { color: var(--gold-dark); font-family: Manrope, sans-serif; font-size: 16px; font-weight: 800; letter-spacing: .04em; margin-right: 8px; }
 .admin-order-status { background: var(--white); border: 1.5px solid; border-radius: 999px; font-size: 11px; font-weight: 800; padding: 4px 12px; }
 .admin-order-date { color: var(--muted); font-size: 12px; }
 .admin-order-customer { border-bottom: 1px solid var(--line-soft); display: flex; flex-direction: column; font-size: 13px; gap: 3px; padding-bottom: 11px; }
 .admin-order-customer small { color: var(--muted); font-size: 12px; }
 .admin-order-items { display: flex; flex-direction: column; gap: 5px; font-size: 13px; }
 .admin-order-item { display: flex; justify-content: space-between; gap: 12px; }
-.admin-order-item span:first-child { color: var(--ink); }
 .admin-order-item span:last-child { color: var(--muted); white-space: nowrap; }
 .admin-order-foot { align-items: center; border-top: 1px solid var(--line-soft); display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; padding-top: 12px; }
 .admin-order-total { color: var(--gold-dark); font-family: Manrope, sans-serif; font-size: 15px; font-weight: 800; }
 .admin-status-select { min-width: 190px; }
+.admin-product-list { display: flex; flex-direction: column; gap: 8px; }
+.admin-product-row { align-items: center; background: var(--white); border: 1px solid var(--line); border-radius: 10px; display: flex; gap: 14px; justify-content: space-between; padding: 12px 16px; }
+.admin-product-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.admin-product-info strong { font-size: 13.5px; }
+.admin-product-info small { color: var(--muted); font-size: 11.5px; }
+.admin-product-actions { align-items: center; display: flex; flex-shrink: 0; gap: 10px; }
+.admin-product-price { color: var(--gold-dark); font-size: 13px; font-weight: 800; white-space: nowrap; }
+.admin-visible-pill { border: 1.5px solid; border-radius: 999px; font-size: 10.5px; font-weight: 800; padding: 3px 10px; white-space: nowrap; }
+.admin-visible-pill.on { border-color: var(--green); color: var(--green); }
+.admin-visible-pill.off { border-color: var(--muted-light); color: var(--muted); }
+.admin-check { align-items: center; display: flex; font-size: 13px; font-weight: 600; gap: 8px; }
+.admin-check input { height: 16px; width: 16px; }
+.admin-cat-list { display: grid; gap: 8px; grid-template-columns: repeat(2, 1fr); }
+.admin-cat-row { align-items: center; background: var(--white); border: 1px solid var(--line); border-radius: 10px; display: flex; justify-content: space-between; gap: 12px; padding: 13px 16px; }
+.admin-cat-row > span { font-size: 13.5px; font-weight: 700; }
+.admin-settings { display: flex; flex-direction: column; gap: 14px; max-width: 560px; }
+.admin-setting-row { align-items: end; display: grid; gap: 8px; grid-template-columns: 1fr auto; }
+.admin-setting-row .form-label { grid-column: 1 / -1; margin-bottom: 0; text-transform: capitalize; }
 .footer-admin-link { color: #6b7280; margin-left: 10px; opacity: .55; }
 .footer-admin-link:hover { color: #aeb5bc; opacity: 1; }
 

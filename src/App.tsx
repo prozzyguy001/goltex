@@ -873,7 +873,6 @@ function PaymentInstructionsPage({ orderCode, orderTotal, items, coName, coPhone
   )
 }
 
-const ADMIN_PASSCODE_KEY = 'goldtex-admin-passcode'
 
 interface AdminOrderItem { product_name: string; model: string; quantity: number; unit_price_ngn: number; line_total_ngn: number }
 interface AdminOrder {
@@ -891,135 +890,427 @@ interface AdminOrder {
   created_at: string
 }
 
+type AdminTab = 'overview' | 'orders' | 'products' | 'categories' | 'settings'
+
 function AdminDashboard() {
-  const [passcode, setPasscode] = useState('')
-  const [signedIn, setSignedIn] = useState(() => sessionStorage.getItem(ADMIN_PASSCODE_KEY) === '1')
-  const [passcodeError, setPasscodeError] = useState('')
+  const [setupNeeded, setSetupNeeded] = useState<boolean | null>(null)
+  const [mode, setMode] = useState<'signin' | 'signup'>('signin')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [authError, setAuthError] = useState('')
+  const [authBusy, setAuthBusy] = useState(false)
+  const [isAdmin, setIsAdmin] = useState<boolean | null>(null)
+  const [tab, setTab] = useState<AdminTab>('overview')
+
   const [orders, setOrders] = useState<AdminOrder[] | null>(null)
   const [loadingOrders, setLoadingOrders] = useState(false)
   const [listError, setListError] = useState('')
-  const [updatingCode, setUpdatingCode] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
 
-  const loadOrders = useCallback(async (pc: string) => {
-    setLoadingOrders(true)
-    setListError('')
-    const { data, error: err } = await supabase.rpc('goldtex_admin_orders', { p_passcode: pc })
-    setLoadingOrders(false)
-    if (err) {
-      if (err.message.includes('Invalid admin passcode')) { sessionStorage.removeItem(ADMIN_PASSCODE_KEY); setSignedIn(false); setPasscode('') }
-      else setListError(err.message || 'Could not load orders')
-      return
-    }
-    setOrders((data as AdminOrder[]) || [])
+  const [products, setProducts] = useState<Product[] | null>(null)
+  const [editingProduct, setEditingProduct] = useState<Product | null>(null)
+  const [productBusy, setProductBusy] = useState(false)
+
+  const [categoryRows, setCategoryRows] = useState<{ category: string; hidden: boolean }[]>([])
+  const [settingsRows, setSettingsRows] = useState<{ key: string; value: string }[]>([])
+  const [search, setSearch] = useState('')
+
+  // Initial auth state + session listener
+  useEffect(() => {
+    supabase.auth.getSession().then(async ({ data: { session } }) => {
+      if (session) {
+        const { data: ok } = await supabase.rpc('is_admin')
+        setIsAdmin(!!ok)
+      } else {
+        setIsAdmin(false)
+      }
+    })
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!session) setIsAdmin(false)
+    })
+    return () => subscription.unsubscribe()
   }, [])
 
+  // One-time bootstrap check
   useEffect(() => {
-    if (!signedIn) return
-    const pc = sessionStorage.getItem(ADMIN_PASSCODE_KEY)
-    if (pc) loadOrders(pc)
-    else setSignedIn(false)
-  }, [signedIn, loadOrders])
+    supabase.rpc('admin_setup_needed').then(({ data }) => setSetupNeeded(!!data))
+  }, [])
 
-  const handleSignIn = async () => {
-    setPasscodeError('')
+  const loadAdminData = useCallback(async () => {
     setLoadingOrders(true)
-    const { data, error: err } = await supabase.rpc('goldtex_admin_orders', { p_passcode: passcode })
+    setListError('')
+    const [ordersRes, productsRes, catsRes, settingsRes] = await Promise.all([
+      supabase.from('goldtex_orders').select('*').order('created_at', { ascending: false }),
+      supabase.from('products').select('*').order('name', { ascending: true }),
+      supabase.from('category_settings').select('*').order('category', { ascending: true }),
+      supabase.from('business_settings').select('*').order('key', { ascending: true }),
+    ])
     setLoadingOrders(false)
-    if (err) { setPasscodeError(err.message.includes('Invalid admin passcode') ? 'Incorrect passcode. Please try again.' : err.message); return }
-    sessionStorage.setItem(ADMIN_PASSCODE_KEY, passcode)
-    setOrders((data as AdminOrder[]) || [])
-    setSignedIn(true)
+    if (ordersRes.error || productsRes.error || catsRes.error || settingsRes.error) {
+      setListError(ordersRes.error?.message || productsRes.error?.message || catsRes.error?.message || settingsRes.error?.message || 'Could not load data')
+      return
+    }
+    // Attach line items per order
+    const codes = (ordersRes.data || []).map((o: any) => o.id as string)
+    let itemsByOrder: Record<string, AdminOrderItem[]> = {}
+    if (codes.length > 0) {
+      const { data: itemRows, error: itemsErr } = await supabase
+        .from('goldtex_order_items')
+        .select('*')
+        .in('order_id', codes)
+      if (itemsErr) { setListError(itemsErr.message); return }
+      itemsByOrder = (itemRows || []).reduce((acc: Record<string, AdminOrderItem[]>, it: any) => {
+        (acc[it.order_id] = acc[it.order_id] || []).push({
+          product_name: it.product_name, model: it.model, quantity: it.quantity,
+          unit_price_ngn: it.unit_price_ngn, line_total_ngn: it.line_total_ngn,
+        })
+        return acc
+      }, {})
+    }
+    setOrders((ordersRes.data || []).map((o: any) => ({ ...o, items: itemsByOrder[o.id] || [] })))
+    setProducts(productsRes.data || [])
+    setCategoryRows(catsRes.data || [])
+    setSettingsRows(settingsRes.data || [])
+  }, [])
+
+  useEffect(() => { if (isAdmin) loadAdminData() }, [isAdmin, loadAdminData])
+
+  const handleAuth = async () => {
+    setAuthError('')
+    setAuthBusy(true)
+    if (mode === 'signup') {
+      if (setupNeeded === false) {
+        setAuthError('An administrator account already exists. Please sign in.')
+        setAuthBusy(false)
+        return
+      }
+      const { data, error: err } = await supabase.auth.signUp({ email, password })
+      if (err) { setAuthError(err.message); setAuthBusy(false); return }
+      if (data.user) {
+        const { data: claimed, error: claimErr } = await supabase.rpc('admin_claim_first_admin')
+        if (claimErr || !claimed) {
+          setAuthError('Could not register this account as administrator. Sign in and contact support.')
+          setAuthBusy(false)
+          return
+        }
+      }
+      setIsAdmin(true)
+    } else {
+      const { data, error: err } = await supabase.auth.signInWithPassword({ email, password })
+      if (err) { setAuthError(err.message); setAuthBusy(false); return }
+      if (data.user) {
+        const { data: ok } = await supabase.rpc('is_admin')
+        if (!ok) {
+          setAuthError('This account is not an administrator.')
+          await supabase.auth.signOut()
+          setAuthBusy(false)
+          return
+        }
+        setIsAdmin(true)
+      }
+    }
+    setAuthBusy(false)
+  }
+
+  const handleSignOut = async () => {
+    await supabase.auth.signOut()
+    setIsAdmin(false)
+    setOrders(null)
+    setProducts(null)
   }
 
   const updateStatus = async (orderCode: string, status: string) => {
-    const pc = sessionStorage.getItem(ADMIN_PASSCODE_KEY)
-    if (!pc) { setSignedIn(false); return }
-    setUpdatingCode(orderCode)
-    const { error: err } = await supabase.rpc('goldtex_admin_update_order_status', { p_passcode: pc, p_order_code: orderCode, p_status: status })
-    setUpdatingCode('')
+    setListError('')
+    const { error: err } = await supabase.rpc('admin_set_order_status', { p_order_code: orderCode, p_status: status })
     if (err) { setListError(err.message || 'Could not update order'); return }
     setOrders(prev => prev ? prev.map(o => o.order_code === orderCode ? { ...o, status } : o) : prev)
   }
 
-  if (!signedIn) {
+  const saveProduct = async () => {
+    if (!editingProduct) return
+    setProductBusy(true)
+    setListError('')
+    const { error: err } = await supabase
+      .from('products')
+      .update({
+        name: editingProduct.name,
+        model: editingProduct.model,
+        brand: editingProduct.brand,
+        category: editingProduct.category,
+        description: editingProduct.description,
+        price: editingProduct.price,
+        image: editingProduct.image,
+        featured: editingProduct.featured,
+        sort_order: editingProduct.sort_order,
+        visible: editingProduct.visible,
+      })
+      .eq('id', editingProduct.id)
+    setProductBusy(false)
+    if (err) { setListError(err.message || 'Could not save product'); return }
+    setProducts(prev => prev ? prev.map(p => p.id === editingProduct.id ? editingProduct : p) : prev)
+    setEditingProduct(null)
+  }
+
+  if (setupNeeded === null || isAdmin === null) {
+    return <div className="loading"><div className="spinner" /> Loading…</div>
+  }
+
+  if (!isAdmin) {
     return (
       <section className="section" style={{ paddingTop: 0 }}>
         <div className="admin-login">
           <div className="admin-login-card">
             <div className="admin-login-icon"><Lock size={26} /></div>
             <h2>Admin Dashboard</h2>
-            <p>Enter the admin passcode to view and manage customer orders.</p>
+            {setupNeeded ? (
+              <p>First-time setup: create the administrator account. This option disappears once an admin exists.</p>
+            ) : (
+              <p>Sign in with your administrator account.</p>
+            )}
+            <input className="form-input" type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="Admin email" />
             <input
-              className={`form-input ${passcodeError ? 'has-error' : ''}`}
+              className={`form-input ${authError ? 'has-error' : ''}`}
               type="password"
-              value={passcode}
-              onChange={e => setPasscode(e.target.value)}
-              onKeyDown={e => { if (e.key === 'Enter') handleSignIn() }}
-              placeholder="Admin passcode"
+              value={password}
+              onChange={e => setPassword(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Enter') handleAuth() }}
+              placeholder="Password"
             />
-            {passcodeError && <span className="form-error">{passcodeError}</span>}
-            <button className="btn btn-primary" style={{ width: '100%', justifyContent: 'center' }} disabled={loadingOrders || !passcode} onClick={handleSignIn}>
-              {loadingOrders ? <><Loader size={16} className="spin" /> Checking…</> : 'Sign In'}
+            {authError && <span className="form-error">{authError}</span>}
+            <button className="btn btn-primary" style={{ width: '100%', justifyContent: 'center' }} disabled={authBusy || !email || !password} onClick={handleAuth}>
+              {authBusy ? <><Loader size={16} className="spin" /> {mode === 'signup' ? 'Creating…' : 'Signing in…'}</> : mode === 'signup' ? 'Create Admin Account' : 'Sign In'}
             </button>
+            {setupNeeded && (
+              <button className="link-btn" onClick={() => setMode(m => m === 'signin' ? 'signup' : 'signin')}>
+                {mode === 'signup' ? 'Already have an account? Sign in' : 'First time? Create admin account'}
+              </button>
+            )}
           </div>
         </div>
       </section>
     )
   }
 
-  const shown = (orders || []).filter(o => !statusFilter || o.status === statusFilter)
+  // ── Overview statistics
+  const allOrders = orders || []
+  const stats = {
+    total: allOrders.length,
+    pending: allOrders.filter(o => o.status === 'Pending Payment').length,
+    review: allOrders.filter(o => o.status === 'Payment Under Review').length,
+    confirmed: allOrders.filter(o => o.status === 'Payment Confirmed').length,
+    delivered: allOrders.filter(o => o.status === 'Delivered').length,
+    revenue: allOrders.filter(o => ['Payment Confirmed', 'Processing', 'Ready for Delivery', 'Delivered'].includes(o.status))
+      .reduce((s, o) => s + o.total_ngn, 0),
+  }
+
+  const shown = allOrders.filter(o => !statusFilter || o.status === statusFilter)
+  const hiddenCats = new Set(categoryRows.filter(c => c.hidden).map(c => c.category))
+
+  const saveCategory = async (category: string, hidden: boolean) => {
+    const { error: err } = await supabase.from('category_settings').update({ hidden }).eq('category', category)
+    if (err) { setListError(err.message); return }
+    setCategoryRows(prev => prev.map(c => c.category === category ? { ...c, hidden } : c))
+  }
+
+  const saveSetting = async (key: string, value: string) => {
+    const { error: err } = await supabase.from('business_settings').update({ value }).eq('key', key)
+    if (err) { setListError(err.message); return }
+    setSettingsRows(prev => prev.map(s => s.key === key ? { ...s, value } : s))
+  }
 
   return (
     <section className="section" style={{ paddingTop: 0 }}>
       <div className="section-header">
         <h2 className="section-title">Admin Dashboard</h2>
         <div style={{ display: 'flex', gap: 8 }}>
-          <select className="filter-select" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
-            <option value="">All Statuses</option>
-            {ORDER_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
-          </select>
-          <button className="btn btn-outline" style={{ padding: '6px 14px', fontSize: 13 }} disabled={loadingOrders} onClick={() => { const pc = sessionStorage.getItem(ADMIN_PASSCODE_KEY); if (pc) loadOrders(pc) }}><RefreshCw size={14} className={loadingOrders ? 'spin' : ''} /> Refresh</button>
+          <button className="btn btn-outline" style={{ padding: '6px 14px', fontSize: 13 }} disabled={loadingOrders} onClick={loadAdminData}>
+            <RefreshCw size={14} className={loadingOrders ? 'spin' : ''} /> Refresh
+          </button>
+          <button className="btn btn-outline" style={{ padding: '6px 14px', fontSize: 13 }} onClick={handleSignOut}>Sign Out</button>
         </div>
+      </div>
+
+      <div className="admin-tabs">
+        {(['overview', 'orders', 'products', 'categories', 'settings'] as AdminTab[]).map(t => (
+          <button key={t} className={`admin-tab ${tab === t ? 'active' : ''}`} onClick={() => setTab(t)}>
+            {t === 'overview' ? 'Overview' : t === 'orders' ? 'Orders' : t === 'products' ? 'Products' : t === 'categories' ? 'Categories' : 'Settings'}
+          </button>
+        ))}
       </div>
 
       {listError && <div className="checkout-error-box" style={{ marginBottom: 16 }}>{listError}</div>}
 
-      {loadingOrders && !orders ? (
-        <div className="loading"><div className="spinner" /> Loading orders…</div>
-      ) : shown.length === 0 ? (
-        <div className="empty"><div className="empty-icon">📋</div><p>No orders found{statusFilter ? ` with status "${statusFilter}"` : ' yet'}.</p></div>
-      ) : (
-        <div className="admin-orders">
-          {shown.map(o => (
-            <div key={o.order_code} className="admin-order-card">
-              <div className="admin-order-head">
-                <div>
-                  <span className="admin-order-code">{o.order_code}</span>
-                  <span className="admin-order-status" style={{ color: STATUS_COLORS[o.status] || 'var(--muted)', borderColor: STATUS_COLORS[o.status] || 'var(--muted)' }}>{o.status}</span>
+      {tab === 'overview' && (
+        <div className="admin-stats">
+          <div className="admin-stat-card"><small>Total Orders</small><strong>{stats.total}</strong></div>
+          <div className="admin-stat-card"><small>Pending Payment</small><strong>{stats.pending}</strong></div>
+          <div className="admin-stat-card"><small>Payment Under Review</small><strong>{stats.review}</strong></div>
+          <div className="admin-stat-card"><small>Payment Confirmed</small><strong>{stats.confirmed}</strong></div>
+          <div className="admin-stat-card"><small>Delivered</small><strong>{stats.delivered}</strong></div>
+          <div className="admin-stat-card"><small>Verified Revenue</small><strong>{formatNaira(stats.revenue)}</strong></div>
+          <div className="admin-stat-card"><small>Total Products</small><strong>{products?.length ?? '…'}</strong></div>
+          <div className="admin-stat-card"><small>Visible Products</small><strong>{products ? products.filter(p => p.visible).length : '…'}</strong></div>
+        </div>
+      )}
+
+      {tab === 'orders' && (
+        loadingOrders && !orders ? (
+          <div className="loading"><div className="spinner" /> Loading orders…</div>
+        ) : shown.length === 0 ? (
+          <div className="empty"><div className="empty-icon">📋</div><p>No orders found{statusFilter ? ` with status "${statusFilter}"` : ' yet'}.</p></div>
+        ) : (
+          <>
+            <div className="filters">
+              <select className="filter-select" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
+                <option value="">All Statuses</option>
+                {ORDER_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
+              </select>
+            </div>
+            <div className="admin-orders">
+              {shown.map(o => (
+                <div key={o.order_code} className="admin-order-card">
+                  <div className="admin-order-head">
+                    <div>
+                      <span className="admin-order-code">{o.order_code}</span>
+                      <span className="admin-order-status" style={{ color: STATUS_COLORS[o.status] || 'var(--muted)', borderColor: STATUS_COLORS[o.status] || 'var(--muted)' }}>{o.status}</span>
+                    </div>
+                    <span className="admin-order-date">{new Date(o.created_at).toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short' })}</span>
+                  </div>
+                  <div className="admin-order-customer">
+                    <strong>{o.customer_name}</strong> · {o.phone}{o.email ? ` · ${o.email}` : ''}
+                    <small>{o.delivery_method === 'delivery' ? `Delivery — ${o.delivery_address}` : 'Store pickup'}{o.notes ? ` · Notes: ${o.notes}` : ''}</small>
+                  </div>
+                  <div className="admin-order-items">
+                    {o.items.map((it, idx) => (
+                      <div key={idx} className="admin-order-item"><span>{it.product_name}{it.model ? ` (${it.model})` : ''} × {it.quantity}</span><span>{formatNaira(it.line_total_ngn)}</span></div>
+                    ))}
+                  </div>
+                  <div className="admin-order-foot">
+                    <div className="admin-order-total">Total: {formatNaira(o.total_ngn)}</div>
+                    <select
+                      className="filter-select admin-status-select"
+                      value={o.status}
+                      onChange={e => updateStatus(o.order_code, e.target.value)}
+                    >
+                      {ORDER_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
+                    </select>
+                  </div>
                 </div>
-                <span className="admin-order-date">{new Date(o.created_at).toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short' })}</span>
+              ))}
+            </div>
+          </>
+        )
+      )}
+
+      {tab === 'products' && (
+        <>
+          <div className="filters">
+            <input
+              className="form-input"
+              style={{ maxWidth: 320 }}
+              placeholder="Search products…"
+              value={search}
+              onChange={e => { setSearch(e.target.value); }}
+            />
+          </div>
+          <div className="admin-product-list">
+            {(products || [])
+              .filter(p => !search.trim() || (p.name + ' ' + p.model + ' ' + p.brand).toLowerCase().includes(search.toLowerCase()))
+              .slice(0, 60)
+              .map(p => (
+                <div key={p.id} className="admin-product-row">
+                  <div className="admin-product-info">
+                    <strong>{p.name}</strong>
+                    <small>{p.brand} · {p.category}{p.model ? ` · ${p.model}` : ''}</small>
+                  </div>
+                  <div className="admin-product-actions">
+                    <span className="admin-product-price">{p.price ? formatNaira(p.price) : 'Price on request'}</span>
+                    <span className={`admin-visible-pill ${p.visible ? 'on' : 'off'}`}>{p.visible ? 'Visible' : 'Hidden'}</span>
+                    <button className="btn btn-outline" style={{ padding: '5px 12px', fontSize: 12 }} onClick={() => setEditingProduct(p)}>Edit</button>
+                  </div>
+                </div>
+              ))}
+          </div>
+          {editingProduct && (
+            <div className="modal-overlay" onClick={() => setEditingProduct(null)}>
+              <div className="modal" onClick={e => e.stopPropagation()}>
+                <button className="modal-close" onClick={() => setEditingProduct(null)}><X size={18} /></button>
+                <div className="modal-body">
+                  <h3 className="checkout-section-title">Edit Product</h3>
+                  <div className="form-group">
+                    <label className="form-label">Name</label>
+                    <input className="form-input" value={editingProduct.name} onChange={e => setEditingProduct({ ...editingProduct, name: e.target.value })} />
+                  </div>
+                  <div className="form-row">
+                    <div className="form-group">
+                      <label className="form-label">Brand</label>
+                      <input className="form-input" value={editingProduct.brand} onChange={e => setEditingProduct({ ...editingProduct, brand: e.target.value })} />
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label">Model</label>
+                      <input className="form-input" value={editingProduct.model} onChange={e => setEditingProduct({ ...editingProduct, model: e.target.value })} />
+                    </div>
+                  </div>
+                  <div className="form-row">
+                    <div className="form-group">
+                      <label className="form-label">Category</label>
+                      <select className="form-input" value={editingProduct.category} onChange={e => setEditingProduct({ ...editingProduct, category: e.target.value })}>
+                        {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
+                      </select>
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label">Price (₦, blank = price on request)</label>
+                      <input className="form-input" type="number" value={editingProduct.price ?? ''} onChange={e => setEditingProduct({ ...editingProduct, price: e.target.value === '' ? null : Number(e.target.value) })} />
+                    </div>
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Image URL</label>
+                    <input className="form-input" value={editingProduct.image ?? ''} onChange={e => setEditingProduct({ ...editingProduct, image: e.target.value || null })} />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Description</label>
+                    <textarea className="form-input form-textarea" rows={3} value={editingProduct.description ?? ''} onChange={e => setEditingProduct({ ...editingProduct, description: e.target.value || null })} />
+                  </div>
+                  <div className="form-row">
+                    <label className="admin-check"><input type="checkbox" checked={editingProduct.visible} onChange={e => setEditingProduct({ ...editingProduct, visible: e.target.checked })} /> Visible on storefront</label>
+                    <label className="admin-check"><input type="checkbox" checked={editingProduct.featured} onChange={e => setEditingProduct({ ...editingProduct, featured: e.target.checked })} /> Featured</label>
+                  </div>
+                  <div className="modal-actions">
+                    <button className="btn btn-primary" disabled={productBusy} onClick={saveProduct}>
+                      {productBusy ? <><Loader size={15} className="spin" /> Saving…</> : 'Save Changes'}
+                    </button>
+                    <button className="btn btn-outline" onClick={() => setEditingProduct(null)}>Cancel</button>
+                  </div>
+                </div>
               </div>
-              <div className="admin-order-customer">
-                <strong>{o.customer_name}</strong> · {o.phone}{o.email ? ` · ${o.email}` : ''}
-                <small>{o.delivery_method === 'delivery' ? `Delivery — ${o.delivery_address}` : 'Store pickup'}{o.notes ? ` · Notes: ${o.notes}` : ''}</small>
-              </div>
-              <div className="admin-order-items">
-                {o.items.map((it, idx) => (
-                  <div key={idx} className="admin-order-item"><span>{it.product_name}{it.model ? ` (${it.model})` : ''} × {it.quantity}</span><span>{formatNaira(it.line_total_ngn)}</span></div>
-                ))}
-              </div>
-              <div className="admin-order-foot">
-                <div className="admin-order-total">Total: {formatNaira(o.total_ngn)}</div>
-                <select
-                  className="filter-select admin-status-select"
-                  value={o.status}
-                  disabled={updatingCode === o.order_code}
-                  onChange={e => updateStatus(o.order_code, e.target.value)}
-                >
-                  {ORDER_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
-                </select>
-              </div>
+            </div>
+          )}
+        </>
+      )}
+
+      {tab === 'categories' && (
+        <div className="admin-cat-list">
+          {categoryRows.map(c => (
+            <div key={c.category} className="admin-cat-row">
+              <span>{c.category}</span>
+              <button
+                className={`admin-visible-pill ${c.hidden ? 'off' : 'on'}`}
+                onClick={() => saveCategory(c.category, !c.hidden)}
+              >
+                {c.hidden ? 'Hidden — click to show' : 'Shown — click to hide'}
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {tab === 'settings' && (
+        <div className="admin-settings">
+          {settingsRows.map(s => (
+            <div key={s.key} className="admin-setting-row">
+              <label className="form-label">{s.key.replace(/_/g, ' ')}</label>
+              <input className="form-input" value={s.value} onChange={e => setSettingsRows(prev => prev.map(x => x.key === s.key ? { ...x, value: e.target.value } : x))} />
+              <button className="btn btn-outline" style={{ padding: '8px 16px', fontSize: 12 }} onClick={() => saveSetting(s.key, s.value)}>Save</button>
             </div>
           ))}
         </div>
