@@ -34,14 +34,15 @@
 
 - Supabase backend with RLS on all tables; products read-only for anon
 - Orders created via SECURITY DEFINER RPC validating inputs server-side (no client price/quantity tampering); anon has no direct INSERT on orders/order_items
-- Admin auth: real Supabase email/password; one-time bootstrap locked so only goldtexhub1@gmail.com can claim the first owner slot; setup option disappears after creation; admin check enforced in DB, not just UI
+- Admin auth: real Supabase email/password; one-time bootstrap locked so only goldtexhub1@gmail.com can claim the first owner slot; admin check enforced in DB, not just UI
 - Closed leftover RLS hole where any signed-in user could read/update all orders (`USING (true)`); admin tables have zero public access; earlier over-broad grants removed
 - Security advisor warnings on the RPC are expected/accepted (returns only order code); two INFO items are intentional deny-by-default tables
-- Email confirmation must be OFF in Supabase Auth for first-time signup (user may need to toggle this manually)
+- **First-admin bootstrap completed and verified (resolved):** original signup failed because "Confirm email" was ON in Supabase Auth — the account was created but unconfirmed, so no session existed and the bootstrap RPC failed. Account was confirmed and registered as owner-admin directly; setup slot is now taken and the setup option no longer appears. Owner must sign in (not sign up) with the password from the first attempt; if forgotten, offer a reset — never a new signup. User was advised to toggle "Confirm email" OFF to prevent recurrence.
 - Order statuses: Pending Payment → Payment Under Review → Payment Confirmed → Processing → Ready for Delivery → Delivered, plus Cancelled; nothing auto-marked paid
 - Settings stored in DB feed checkout: bank details and WhatsApp number
 - All imagery must be genuine catalogue images — no fabricated visuals (testimonial text placeholders accepted)
 - User rejects complicated animations/excess graphics; build must pass before work is considered complete
+- Do not delete existing products, orders, or customer data; do not weaken security or allow other emails to become admins
 
 ## Open questions & assumptions
 
@@ -50,3 +51,4 @@
 - Delivery fee calculation not mentioned — assumes free or manual
 - Testimonials are hardcoded samples; undecided whether replaced manually or DB-backed
 - Admin dashboard tab set exists (Overview, Orders, Products, Categories, Settings); customer/inventory management tabs may still be needed for full parity with owner's request
+- Unclear whether user has toggled "Confirm email" OFF in Supabase; if admin sign-in fails next turn, suspect forgotten password (offer reset) rather than a new bootstrap
